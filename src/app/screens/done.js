@@ -197,28 +197,35 @@ export function doneScreen(state, act) {
   // 프로토타입 v2 배치 (#382): 왼쪽 마스킹 서류·서명 전 안내, 오른쪽 AI 묻기(주황 테두리)·가명 복원
   return el('div', { class: 'done-screen' }, [
     el('div', { class: 'done-side' }, [
-    card(
-      'Masked documents',
-      photo
-        ? [
-            el('p', {}, ['These PDFs are rebuilt from page images, so the hidden text cannot be copied or searched.']),
-            doubleCheckSection(state, act, true),
-            ...photoDownloads(state, act),
-          ]
-        : [
-            el('p', {}, ['These PDFs are rebuilt from page images, so the hidden text cannot be copied or searched.']),
-            el('div', { class: 'downloads' }, downloads(state.pdfs ?? [])),
-            doubleCheckSection(state, act),
-          ],
-    ),
-    card('Before you sign', [
-      el('p', {}, ['AI answers can be wrong. Check the original documents yourself, and ask someone you trust if anything is unclear.']),
-      el('p', { class: 'hint' }, [
-        'Help in your language: ',
-        HELP_CONTACTS.filter((c) => c.phone).map((c) => c.name).join(' · '),
-      ]),
-    ], 'before-sign-card'),
-    actions([button('Check other documents', () => act.restart(), { variant: 'secondary' })]),
+      card(
+        'Masked documents',
+        photo
+          ? [
+              el('p', {}, ['These PDFs are rebuilt from page images, so the hidden text cannot be copied or searched.']),
+              doubleCheckSection(state, act, true),
+              ...photoDownloads(state, act),
+            ]
+          : [
+              el('p', {}, ['These PDFs are rebuilt from page images, so the hidden text cannot be copied or searched.']),
+              el('div', { class: 'downloads' }, downloads(state.pdfs ?? [])),
+              doubleCheckSection(state, act),
+            ],
+      ),
+      // 연락처마다 무엇을 도와주는지(언어 포함)를 그대로 적는다. 132는 한국어 상담이라 "in your language"로 묶지 않는다 (#399 영록님 리뷰)
+      card(
+        'Before you sign',
+        [
+          el('p', {}, ['AI answers can be wrong. Check the original documents yourself, and ask someone you trust if anything is unclear.']),
+          el('p', { class: 'hint' }, ['Where to get help:']),
+          el(
+            'ul',
+            { class: 'help-list', id: 'done-help' },
+            HELP_CONTACTS.map((c) => el('li', {}, [el('strong', {}, [c.name]), ` — ${c.note}`])),
+          ),
+        ],
+        'before-sign-card',
+      ),
+      actions([button('Check other documents', () => act.restart(), { variant: 'secondary' })]),
     ]),
     el('div', { class: 'done-main' }, [
       card('Ask AI', askAi(state, prepared, box, status), 'ask-ai-card'),

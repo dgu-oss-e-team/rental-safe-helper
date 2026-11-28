@@ -2396,3 +2396,15 @@ button.text-button {
   height: 22px;
   margin: 0;
 }
+
+/* ④ 서명 전 안내의 연락처 목록 */
+.help-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
