@@ -162,13 +162,14 @@
 }
 
 /* 요약으로 보내는 서류의 요약 글 (#359). 아래 한국어 가린 원문(회색 고정폭 상자)과 달라 보이게:
-   흰 바탕·파란 왼쪽 줄·"Sent to the AI" 표시·보통 글꼴 목록 */
+   흰 바탕·강조색 왼쪽 줄·"Sent to the AI" 표시·보통 글꼴 목록
+   색은 앱 디자인 변수(style.css)를 따른다 (#382 디자인 정리). 변수가 없을 때를 위해 기본색을 함께 적는다 */
 .mr-sent {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: #ffffff;
-  border: 1px solid #c9d8f0;
+  background: var(--card, #ffffff);
+  border: 1px solid var(--line, #dcd9d0);
   border-left: 4px solid var(--accent, #1f5fbf);
   border-radius: 8px;
   padding: 12px 14px;
@@ -184,7 +185,7 @@
   font-size: 12px;
   font-weight: 700;
   color: var(--accent, #1f5fbf);
-  background: #e8f0fc;
+  background: var(--brand-soft, #f3f1ec);
   border-radius: 999px;
   padding: 2px 10px;
 }
