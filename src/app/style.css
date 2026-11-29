@@ -1457,6 +1457,12 @@ mark.restored.unconfirmed {
   background: #f7fcf9;
 }
 
+/* 칸과 다른 서류로 보이는 파일: 초록("됐어요") 대신 경고 색 테두리 (#365) */
+.picker.upbox.has-file.has-type-warning {
+  border-color: var(--check);
+  background: #fffdf9;
+}
+
 .upbox .picker-head {
   flex-wrap: nowrap;
   align-items: flex-start;
