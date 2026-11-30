@@ -70,6 +70,13 @@ categories:
       - "전입|확정일자 & 금지|불가|하지않|하지아니|받지않|받지아니|못|수없|안된다|안됨|제한"
       - "대항력 & 포기|불가"
       - "주민등록 & 이전|이동|옮 & 금지|불가|하지않|하지아니|못|수없|안된다|안됨|제한"
+    # 법무부 표준계약서에 원래 들어 있는 보호 특약("...받기로 하고, 임대인은 담보권을 설정할 수 없다")은
+    # "수 없다"가 전입신고와 상관없는데도 위 키워드에 걸린다. 임대인이 담보권을 못 잡는다는 뜻이라
+    # 임차인에게 유리한 문구이므로 예외로 둔다. (#이슈번호)
+    # 문구는 좁게: "임대인은 ~ 설정할 수 없" 까지 넣어서, 임차인의 전입신고를 막는 "~할 수 없다"는 가리지 않는다.
+    except:
+      - "담보권을 설정할 수 없"
+      - "저당권을 설정할 수 없"
     # 이 분류는 STOP이다. 다만 부정문("전입신고를 금지하지 않는다")은 위험한 특약이 아니라서 STOP이 아니라 CHECK로 남긴다. (#278)
     severity: STOP
     # STOP은 주제어(전입신고·확정일자·대항력) 바로 뒤(8글자 이내)에 금지 표현이 붙은 구절만. 나머지는 CHECK.
@@ -137,3 +144,12 @@ categories:
       - "임차인과관계없이"
       - "임차인여부와상관없이"
       - "임차인과무관하게"
+
+  MORTGAGE_ALLOWED:
+    label: Landlord may set a new mortgage and tenant gives up objecting (근저당 설정 허용·이의 포기)
+    reason: >-
+      If the landlord can take out new loans secured on the home after you move in, the lender may be
+      paid first when the home goes to auction. A term where you agree in advance not to object can
+      put your deposit at risk.
+    keywords:
+      - "저당|담보권 & 설정 & 수있|가능|허용 & 이의|동의한|동의함|양해|승낙|반대하지|문제삼지|항의하지"
