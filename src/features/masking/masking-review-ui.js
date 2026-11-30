@@ -352,6 +352,8 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
       pageIndex,
       bbox: block.bbox,
       text,
+      // 원래 block: 글자 조각 위치(spans)가 있으면 PDF에서 가린 글자 부분만 덮는다 (review-model.js boxForValue)
+      block,
     })),
   );
   // 서류마다 AI에 어떻게 보내는지 (PART 5 prepareForAi의 sending, #361). 없으면(예전 결과) 안내 없이 가린 글만 보여 준다
@@ -413,6 +415,7 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
       blockId: info.block.blockId,
       pageIndex: info.pageIndex,
       bbox: info.block.bbox,
+      block: info.block,
       value: picked.value,
     }, previewLines);
     picked = { ok: false, reason: 'NONE' };

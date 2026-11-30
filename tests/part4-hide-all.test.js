@@ -53,7 +53,7 @@ describe('PART 4 더 가리기: 같은 글자가 여러 줄에 있을 때', () =
   });
   
   it('여러 줄을 가리면 몇 군데인지 안내하고, 한 곳만 가리면 안내하지 않는다 (상욱님 리뷰)', () => {
-    expect(hiddenPlacesNote('원', 12)).toBe('Hid "원" in 12 places. In the PDF, each of those lines is covered.');
+    expect(hiddenPlacesNote('원', 12)).toBe('Hid "원" in 12 places. In the PDF, only that text is covered where we know its position; otherwise the whole line is covered.');
     expect(hiddenPlacesNote('현금으로', 1)).toBe('');
   });
 });
