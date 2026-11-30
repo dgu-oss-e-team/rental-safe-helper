@@ -723,3 +723,64 @@ describe('PART 3 사진(OCR) 계약서의 전입신고·확정일자 금지 특�
     expect(assessSpecialTerms(photoTerms(['도배는 임대인이 해 준다.'])).data.status).toBe(NO_FLAG);
   });
 });
+
+describe('PART 3 법무부 표준계약서 보호 특약과 근저당 설정 허용 특약 (#이슈번호)', () => {
+  const standardProtective = '주택을 인도받은 임차인은 2027년 2월 27일까지 주민등록(전입신고)과 주택임대차계약서상 확정일자를 받기로 하고, 임대인은 위 약정일자의 다음날까지 임차주택에 저당권 등 담보권을 설정할 수 없다.';
+  const mortgageAllowed = '임대인은 잔금 지급일 이후 근저당권을 설정할 수 있으며, 임차인은 이에 이의를 제기하지 않는다.';
+
+  it('표준계약서 보호 특약은 걸리지 않는다 (NO_FLAG)', () => {
+    expect(assess([standardProtective]).data.status).toBe(NO_FLAG);
+  });
+
+  it('assessRisks()에서도 보호 특약은 NO_FLAG, 근저당 허용 특약은 CHECK', () => {
+    const find = (term) =>
+      assessRisks(withTerms([term]), mockPersonGroups).data.find((x) => x.ruleId === 'RISKY_SPECIAL_TERM');
+    expect(find(standardProtective).status).toBe(NO_FLAG);
+    expect(find(mortgageAllowed).status).toBe(CHECK);
+  });
+
+  it('보호 특약 옆에 다른 특약의 전입신고 금지가 있으면 그대로 STOP', () => {
+    expect(assess([standardProtective, '임차인은 전입신고를 할 수 없다.']).data.status).toBe(STOP);
+  });
+
+  it('근저당 설정 허용 + 이의 포기 특약은 CHECK이고 STOP이 아니다', () => {
+    const r = assess([mortgageAllowed]);
+    expect(r.data.status).toBe(CHECK);
+    expect(r.data.explanation).toContain('mortgage');
+    expect(r.data.evidence.right.value).toBe(`Special term 1: ${mortgageAllowed}`);
+  });
+
+  it.each([
+    '임대인은 담보권을 설정할 수 있고 임차인은 이의 없음.',
+    '저당권 설정을 허용하며 임차인은 이에 동의한다.',
+    '근저당 설정 가능, 이의 제기 불가',
+  ])('표현이 달라도 걸린다: %s', (sentence) => {
+    expect(assess([sentence]).data.status).toBe(CHECK);
+  });
+
+  it('한 문장이 두 줄로 갈라져도 걸린다', () => {
+    const r = assess(['임대인은 잔금 지급일 이후 근저당권을 설정할 수 있으며,', '임차인은 이에 이의를 제기하지 않는다.']);
+    expect(r.data.status).toBe(CHECK);
+  });
+
+  it('보호 특약과 근저당 허용 특약이 함께 있으면 허용 특약만 걸린다', () => {
+    const r = assess([standardProtective, mortgageAllowed]);
+    expect(r.data.status).toBe(CHECK);
+    expect(r.data.evidence.right.value).toContain('Special term 2');
+    expect(r.data.evidence.right.value).not.toContain('Special term 1');
+  });
+
+  it('임대인이 설정하지 못하게 막는 문구는 근저당 허용으로 걸리지 않는다', () => {
+    expect(assess(['임대인은 임차인의 동의 없이 근저당권을 설정할 수 없다.']).data.status).toBe(NO_FLAG);
+    expect(assess(['임차인의 동의를 받아 근저당을 설정할 수 있다.']).data.status).toBe(NO_FLAG);
+  });
+
+  it('키워드 파일: MORTGAGE_ALLOWED가 있고 STOP이 아니며, except에 &·|를 쓰지 않았다', () => {
+    const categories = getSpecialTermKeywords().data;
+    const mortgage = categories.find((c) => c.id === 'MORTGAGE_ALLOWED');
+    expect(mortgage.severity).toBe('CHECK');
+    const ban = categories.find((c) => c.id === 'REGISTRATION_BAN');
+    expect(ban.except.length).toBeGreaterThan(0);
+    for (const phrase of ban.except) expect(phrase).not.toMatch(/[&|]/);
+  });
+});
