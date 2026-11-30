@@ -10,8 +10,12 @@ let cachedWorker = null;
  */
 async function getWorker() {
   if (!cachedWorker) {
-    // Default CDN paths (no local public assets required)
-    const worker = await createWorker('kor+eng', 1);
+    const base = import.meta.env.BASE_URL || '/';
+    const worker = await createWorker('kor+eng', 1, {
+      workerPath: `${base}tesseract/worker.min.js`,
+      corePath: `${base}tesseract/`,
+      langPath: `${base}tesseract`,
+    });
     await worker.setParameters({ preserve_interword_spaces: '1' });
     cachedWorker = worker;
   }

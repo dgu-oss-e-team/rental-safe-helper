@@ -12,6 +12,8 @@
     "eval": "vitest run tests/eval/run-eval.test.js --mode eval"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/kor": "^1.0.0",
     "happy-dom": "21.0.4",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
