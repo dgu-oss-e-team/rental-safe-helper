@@ -187,9 +187,17 @@ export function boxForValue(line, value) {
   const x2 = Math.max(...boxes.map((b) => b.x + b.width));
   const y2 = Math.max(...boxes.map((b) => b.y + b.height));
   // 합친 상자가 줄어들지 않게 크기는 올림한다 (maskBoxFor와 같은 기준)
+  // 페이지 끝(1)은 넘지 않게 자른다: 오른쪽·아래 끝 줄에서 올림으로 1을 넘지 않게 (#405 영록님 리뷰)
   /** @param {number} n */
   const up = (n) => Math.ceil(n * 1e4 - 1e-9) / 1e4;
-  return { x: x1, y: y1, width: up(x2 - x1), height: up(y2 - y1) };
+  /** @param {number} n */
+  const clean = (n) => Number(n.toFixed(4));
+  return {
+    x: x1,
+    y: y1,
+    width: clean(Math.min(up(x2 - x1), 1 - x1)),
+    height: clean(Math.min(up(y2 - y1), 1 - y1)),
+  };
 }
 
 /**

@@ -217,3 +217,22 @@ describe('PART 4 사용자가 가린 글자의 PDF 상자 (boxForValue, 영록�
     ]);
   });
 });
+
+describe('PART 4 boxForValue: 합친 상자가 페이지 끝을 넘지 않는다 (#405 영록님 리뷰)', () => {
+  it('오른쪽 끝 줄에서 여러 번 나온 값을 합쳐도 x + width ≤ 1', () => {
+    const lineBox = { x: 0.5, y: 0.97, width: 0.5, height: 0.03 };
+    const block = {
+      text: 'AB x AB',
+      bbox: lineBox,
+      spans: [
+        { start: 0, end: 2, bbox: { x: 0.50003, y: 0.97, width: 0.1, height: 0.03 } },
+        { start: 3, end: 4, bbox: { x: 0.7, y: 0.97, width: 0.1, height: 0.03 } },
+        { start: 5, end: 7, bbox: { x: 0.9, y: 0.97, width: 0.1, height: 0.03 } },
+      ],
+    };
+    const box = boxForValue({ documentId: 'D', blockId: 'b', pageIndex: 0, bbox: lineBox, text: block.text, block }, 'AB');
+    expect(box.x + box.width).toBeLessThanOrEqual(1);
+    expect(box.y + box.height).toBeLessThanOrEqual(1);
+    expect(box.x).toBe(0.5);
+  });
+});
