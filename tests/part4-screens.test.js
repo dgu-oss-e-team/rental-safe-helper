@@ -376,21 +376,21 @@ describe('PART 4 화면 ④ 보내기 전 확인 (renderMaskingReview)', () => {
 
     // PART 5처럼 새로 그린다: 처음에는 빈 칸, 조금 뒤에 안내가 들어간다
     const again = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
-    const hint = () => again.querySelector('[role="status"]')?.textContent;
+    const hint = () => again.querySelector('.mr-add-bar [role="status"]')?.textContent;
     expect(hint()).toBe('');
     vi.advanceTimersByTime(100);
     expect(hint()).toBe('Hid "월세" in 2 places. In the PDF, each of those lines is covered.');
 
     // 이미 알린 뒤 한 번 더 그려지면 글이 처음부터 들어 있다 (바뀌지 않으니 화면 읽기 프로그램이 다시 읽지 않음)
     const third = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
-    expect(third.querySelector('[role="status"]')?.textContent).toBe(
+    expect(third.querySelector('.mr-add-bar [role="status"]')?.textContent).toBe(
       'Hid "월세" in 2 places. In the PDF, each of those lines is covered.',
     );
 
     // 목적을 바꿔 다시 그리면 안내는 없다 (더 가린 글자는 그대로)
     const other = render(edits, MASKING_PURPOSE.CLAUSE_EXPLANATION, onChange).node;
     vi.advanceTimersByTime(100);
-    expect(other.querySelector('[role="status"]')?.textContent).toBe('');
+    expect(other.querySelector('.mr-add-bar [role="status"]')?.textContent).toBe('');
     expect(other.querySelectorAll('.mr-added li')).toHaveLength(1);
   });
 
@@ -415,9 +415,9 @@ describe('PART 4 화면 ④ 보내기 전 확인 (renderMaskingReview)', () => {
 
     // 0.1초 안에 두 번 그려진다: 첫 칸은 곧 화면에서 빠진다
     const first = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
-    const firstHint = first.querySelector('[role="status"]');
+    const firstHint = first.querySelector('.mr-add-bar [role="status"]');
     const second = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
-    const secondHint = second.querySelector('[role="status"]');
+    const secondHint = second.querySelector('.mr-add-bar [role="status"]');
     expect(firstHint?.isConnected).toBe(false);
     expect(secondHint?.textContent).toBe('');
 
@@ -427,7 +427,7 @@ describe('PART 4 화면 ④ 보내기 전 확인 (renderMaskingReview)', () => {
 
     // 알린 뒤 또 그려지면 글이 처음부터 들어 있다 (다시 읽지 않음)
     const third = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
-    expect(third.querySelector('[role="status"]')?.textContent).toBe(
+    expect(third.querySelector('.mr-add-bar [role="status"]')?.textContent).toBe(
       'Hid "월세" in 2 places. In the PDF, each of those lines is covered.',
     );
   });
