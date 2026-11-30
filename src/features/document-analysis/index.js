@@ -37,6 +37,7 @@ import {
   findSignatureNames,
   findSignatureCellNames,
   verticalRoleOf,
+  isAgentRow,
   findFloorUnits,
   addressPiecesOf,
 } from './name-detector.js';
@@ -179,7 +180,8 @@ function scanDocument(document) {
         dangling = { types: heads.map((h) => h.type), left: 4 };
       }
       // 세로로 쓴 역할 칸("임 / 대 / 인")의 줄이면 그 역할을 이어받게 한다 (주택임대차표준계약서 서명란)
-      role = verticalRoleOf(prevText, text) ?? role;
+      // 바로 아래 "대 리 인" 줄은 역할을 지운다: 대리인이 임대인·임차인으로 잡히지 않게 (#410 정연님 리뷰)
+      role = isAgentRow(text) ? null : (verticalRoleOf(prevText, text) ?? role);
       const people = findPeople(text, role);
       const afterField = findNameAfterFieldBlock(prevText, text, role);
       const split = afterField.filter((p) => !people.some((q) => q.start === p.start));

@@ -178,6 +178,16 @@ export function verticalRoleOf(prevText, text) {
   return m[1] === '대' ? 'LANDLORD' : 'TENANT';
 }
 
+/**
+ * 임대인·임차인 칸 바로 아래의 "대 리 인" 줄: "대 리 인 주 소 … 주민등록번호 … 성 명 정대리"
+ * 위 칸의 역할(임대인·임차인)을 이어받으면 대리인이 임대인으로 잡힌다. 대리인 계약은 사기 점검에서 중요한 경우라
+ * 이 줄에서는 역할을 지운다 (이름은 역할 없이 가리기만 한다). (#410 정연님 리뷰)
+ * @param {string} text 이 블록 글
+ */
+export function isAgentRow(text) {
+  return /^\s*대\s*리\s*인(?=\s|$)/.test(text ?? '');
+}
+
 /** "서명 및 날인", "서명 또는 날인" (주택임대차표준계약서 서명란 칸 이름, 괄호 없음) */
 const SIGN_CELL = '서\\s*명\\s*(?:및|또\\s*는)\\s*날\\s*인';
 /** 줄 맨 앞의 세로 역할 글자 한 자 ("업 박가상"의 "업", "임 TRAN MINH …"의 "임") */

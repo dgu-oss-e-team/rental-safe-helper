@@ -4,7 +4,7 @@
 // 이름·번호·주소는 모두 가짜다.
 import { describe, it, expect } from 'vitest';
 import { analyzeReadDocuments, prepareForAi } from '../src/app/pipeline.js';
-import { verticalRoleOf, findSignatureCellNames, findPeople } from '../src/features/document-analysis/name-detector.js';
+import { verticalRoleOf, isAgentRow, findSignatureCellNames, findPeople } from '../src/features/document-analysis/name-detector.js';
 import { findDanglingNumberHeads, findDanglingNumberTails } from '../src/features/document-analysis/pii-patterns.js';
 import { findSpecialTerms } from '../src/features/document-analysis/field-extractor.js';
 import { MASKING_PURPOSE, PII_TYPE, SOURCE_TYPE } from '../src/shared/document-model.js';
@@ -167,6 +167,32 @@ describe('PART 2 → 전체: 주택임대차표준계약서 한 장', () => {
     const contract = r.data.fields.contract;
     expect(contract.landlords.map((p) => [p.name, p.birthDate])).toEqual([['김가짜', '750101']]);
     expect(contract.accountHolders.map((p) => p.name)).toEqual(['이가상']);
+  });
+
+  // #410 정연님 리뷰: "임 / 대 / 인" 칸의 역할이 바로 아래 "대 리 인" 줄까지 이어져 대리인이 임대인으로 잡혔다
+  it('"대 리 인" 줄의 이름은 임대인·임차인이 아니다 (역할 없이 가리기만)', () => {
+    expect(isAgentRow('대 리 인 주 소 주민등록번호 성 명')).toBe(true);
+    expect(isAgentRow('대리인 성명 정대리')).toBe(true);
+    expect(isAgentRow('대 주민등록번호 750101-1****** 성 명 김가짜')).toBe(false);
+    const withAgents = LEASE.map((line, i) =>
+      line !== '대 리 인 주 소 주민등록번호 성 명'
+        ? line
+        : i < LEASE.indexOf('임 TRAN MINH 서명 또는')
+          ? '대 리 인 주 소 서울특별시 중구 가상로 7 주민등록번호 800202-1****** 성 명 정대리'
+          : '대 리 인 주 소 서울특별시 중구 가상로 9 주민등록번호 810303-2****** 성 명 한대리',
+    );
+    const r = analyzeReadDocuments({ files: [], documents: [doc(withAgents)] });
+    if (!r.ok) throw new Error('분석 실패');
+    const { landlords, tenants } = r.data.fields.contract;
+    expect(landlords.map((p) => p.name)).toEqual(['김가짜']);
+    expect(tenants.map((p) => p.name)).not.toContain('한대리');
+    const names = r.data.findings.filter((f) => f.type === PII_TYPE.PERSON_NAME);
+    expect(names.find((f) => f.value === '정대리')?.role ?? null).toBeNull();
+    expect(names.find((f) => f.value === '한대리')?.role ?? null).toBeNull();
+    const p = prepareForAi(r.data, MASKING_PURPOSE.FRAUD_CHECK);
+    if (!p.ok) throw new Error('보내기 전 검사에서 멈춤');
+    const text = Object.values(p.data.sentText).join('\n');
+    for (const value of ['정대리', '한대리', '800202', '810303']) expect(text, value).not.toContain(value);
   });
 
   it('"동의여부", "세부"는 이름으로 잡지 않는다', () => {
