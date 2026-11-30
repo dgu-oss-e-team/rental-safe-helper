@@ -162,6 +162,73 @@ export function findSignatureNames(text) {
 }
 
 /**
+ * 법무부 주택임대차표준계약서 서명란: 역할 칸 이름을 세로로 한 글자씩 쓴다 ("임 / 대 / 인", "임 / 차 / 인").
+ * PDF로 읽으면 이 글자가 각 줄 맨 앞에 붙는다.
+ *   "임 서명 또는" / "대 주민등록번호 750101-1****** 전 화 010-… 성 명 김가짜" / "인 날인"
+ * 윗줄이 "임"으로 시작하고 이 줄이 "대"·"차"로 시작하면 임대인·임차인 칸이다. (가짜 주택임대차표준계약서, HWP 원본 서식)
+ * "대 리 인" 줄은 윗줄이 "인 …"이라 해당하지 않는다.
+ * @param {string} prevText 윗 블록 글
+ * @param {string} text 이 블록 글
+ * @returns {'LANDLORD' | 'TENANT' | null}
+ */
+export function verticalRoleOf(prevText, text) {
+  if (!/^\s*임(?=\s|$)/.test(prevText ?? '')) return null;
+  const m = /^\s*([대차])(?=\s)/.exec(text ?? '');
+  if (!m) return null;
+  return m[1] === '대' ? 'LANDLORD' : 'TENANT';
+}
+
+/** "서명 및 날인", "서명 또는 날인" (주택임대차표준계약서 서명란 칸 이름, 괄호 없음) */
+const SIGN_CELL = '서\\s*명\\s*(?:및|또\\s*는)\\s*날\\s*인';
+/** 줄 맨 앞의 세로 역할 글자 한 자 ("업 박가상"의 "업", "임 TRAN MINH …"의 "임") */
+const VERTICAL_CHAR = '(?:[가-힣][ \\t]+)?';
+/** 이름만 있는 줄: "업 박가상", "최가상" (다음 줄이 "대 표 서명 및 날인", "소속공인중개사 서명 및 날인") */
+const NAME_ONLY_LINE = new RegExp(`^\\s*${VERTICAL_CHAR}${NAME_PATTERN}\\s*$`);
+/** 칸이 좁아 두 줄로 나뉜 이름의 윗조각: "임 TRAN MINH 서명 또는" */
+const NAME_BEFORE_SIGN_WORDS = new RegExp(`^\\s*${VERTICAL_CHAR}${NAME_PATTERN}[ \\t]+서\\s*명\\s*또\\s*는\\s*$`);
+/** 아랫조각: "인 ANH 날인" (뒤에 도장 기호 "㉿" 등이 글꼴 문자로 붙어 읽힐 수 있다) */
+const NAME_BEFORE_SEAL = new RegExp(`^\\s*${VERTICAL_CHAR}${NAME_PATTERN}[ \\t]+날\\s*인[^가-힣A-Za-z0-9]*$`);
+/** 같은 줄에서 칸 이름 뒤에 온 이름: "대 표 서명 및 날인 박가상 ㊞" */
+const NAME_AFTER_SIGN_CELL = new RegExp(`${SIGN_CELL}[ \\t]+${NAME_PATTERN}(?=[ \\t]*(?:㊞|\\(인\\)|$)|[ \\t])`, 'g');
+/** 중개사 칸 (대표·소속공인중개사·개업공인중개사) */
+const BROKER_CELL = /대\s*표|공\s*인\s*중\s*개\s*사/;
+
+/**
+ * 주택임대차표준계약서 서명란의 이름 (글자 PDF). 서명란은 칸이 좁아서
+ * 이름이 칸 이름("서명 및 날인")과 다른 줄로 나오거나, 영문 이름이 두 줄로 나뉜다.
+ *   "업 박가상" / "공 대 표 서명 및 날인 대 표 서명 및 날인"  → 박가상 (중개사)
+ *   "최가상" / "소속공인중개사 서명 및 날인 …"                → 최가상 (중개사)
+ *   "임 TRAN MINH 서명 또는" … "인 ANH 날인"                   → TRAN MINH, ANH (조각, 역할 없음)
+ * 중개사 칸이면 역할을 BROKER로, 나머지는 역할 없이(role: null) 가리기만 한다.
+ * notNames, 라벨 단어, 영문 1-2글자는 이름이 아니다.
+ * @param {string} text 이 블록 글
+ * @param {string} [nextText] 아랫 블록 글
+ * @returns {{type: string, value: string, start: number, end: number, role: string | null, birthDate: null}[]}
+ */
+export function findSignatureCellNames(text, nextText = '') {
+  /** @type {{type: string, value: string, start: number, end: number, role: string | null, birthDate: null}[]} */
+  const results = [];
+  /** @param {string} name @param {number} start @param {string | null} role */
+  const add = (name, start, role) => {
+    if (LABEL_WORDS.has(name) || NOT_NAMES.has(name) || isWordWithParticle(name) || TOO_SHORT_LATIN.test(name)) return;
+    results.push({ type: PII_TYPE.PERSON_NAME, value: name, start, end: start + name.length, role, birthDate: null });
+  };
+  /** @param {RegExpExecArray | null} m @param {string | null} role */
+  const addMatch = (m, role) => {
+    if (m) add(m[1].trim(), (m.index ?? 0) + m[0].indexOf(m[1]), role);
+  };
+  const next = nextText ?? '';
+  if (new RegExp(SIGN_CELL).test(next)) addMatch(NAME_ONLY_LINE.exec(text), BROKER_CELL.test(next) ? 'BROKER' : null);
+  addMatch(NAME_BEFORE_SIGN_WORDS.exec(text), null);
+  addMatch(NAME_BEFORE_SEAL.exec(text), null);
+  for (const m of text.matchAll(NAME_AFTER_SIGN_CELL)) {
+    const before = text.slice(0, m.index ?? 0);
+    addMatch(/** @type {RegExpExecArray} */ (/** @type {unknown} */ (m)), BROKER_CELL.test(before.slice(-20)) ? 'BROKER' : null);
+  }
+  return results;
+}
+
+/**
  * 주민·외국인등록번호 바로 앞의 이름 (라벨 없음).
  * 등기부 공유자는 "공유자" 라벨이 윗줄에 있고, 이름은 아랫줄에 "이몽룡 790521-*******"처럼 번호와 함께 나온다. (#165)
  * - 한글 2-4자 + 공백 + 번호(생년월일 6자리 + 구분 기호 + 뒷자리 첫 글자). 앞에 한글·영문이 붙어 있으면 아니다.
