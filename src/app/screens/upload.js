@@ -316,8 +316,8 @@ function filePicker({ id, label, sub, kind, hint, docName, current, notice, type
       input,
       // 누르면 파일 고르기 창이 열린다 (label for)
       el('label', { for: id, class: 'file-button', 'aria-hidden': 'true' }, [buttonText]),
-      // 파일 이름에는 개인정보가 있을 수 있어 화면에만 보여 준다
-      el('span', { id: statusId, class: current ? 'file-name chosen' : 'file-name' }, [statusText]),
+      // 파일 이름에는 개인정보가 있을 수 있어 화면에만 보여 준다 (브라우저 페이지 번역에서도 뺀다)
+      el('span', { id: statusId, class: current ? 'file-name chosen' : 'file-name', translate: 'no' }, [statusText]),
       view,
       remove,
     ]),
@@ -358,7 +358,7 @@ function photoList(id, docName, photos, onChange, viewer) {
         // PDF는 새 탭에서 열어 모든 쪽을 확인한다 (이 기기 안에서만). 파일 이름은 화면에만 보여 준다
         thumb = el('button', { type: 'button', class: 'photo-thumb pdf-thumb', id: `${id}-page-${i}`, 'aria-label': `View file ${n} (PDF)` }, [
           el('span', { class: 'pdf-mark', 'aria-hidden': 'true' }, ['PDF']),
-          el('span', { class: 'pdf-name' }, [file.name]),
+          el('span', { class: 'pdf-name', translate: 'no' }, [file.name]),
         ]);
         thumb.addEventListener('click', () => window.open(urlOf(file), '_blank', 'noopener'));
       } else {

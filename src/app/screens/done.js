@@ -339,9 +339,10 @@ function restoreCard(state, prepared) {
   }
 
   const input = /** @type {HTMLTextAreaElement} */ (
-    el('textarea', { id: 'ai-answer', rows: '8', autocomplete: 'off', spellcheck: 'false' })
+    el('textarea', { id: 'ai-answer', rows: '8', autocomplete: 'off', spellcheck: 'false', translate: 'no' })
   );
-  const output = el('div', { class: 'restored-answer', id: 'restored-answer', hidden: true }, []);
+  // 실명으로 바꾼 답변: 브라우저 페이지 번역으로 실명이 나가지 않게 translate="no"
+  const output = el('div', { class: 'restored-answer', id: 'restored-answer', hidden: true, translate: 'no' }, []);
   const status = el('p', { class: 'hint', id: 'restore-status', role: 'status' }, []);
 
   const show = () => {

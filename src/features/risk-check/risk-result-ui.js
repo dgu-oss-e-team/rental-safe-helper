@@ -123,10 +123,11 @@ function riskCard(r) {
     evidence
       ? el('div', { class: 'evidence-box' }, [
           el('dl', { class: 'evidence' }, [
+            // 근거 값(실제 이름·주소·특약 원문)은 브라우저 페이지 번역으로 나가지 않게 translate="no"
             el('dt', {}, [evidence.left.label]),
-            el('dd', {}, [String(evidence.left.value)]),
+            el('dd', { translate: 'no' }, [String(evidence.left.value)]),
             el('dt', {}, [evidence.right.label]),
-            el('dd', {}, [String(evidence.right.value)]),
+            el('dd', { translate: 'no' }, [String(evidence.right.value)]),
           ]),
         ])
       : null,
