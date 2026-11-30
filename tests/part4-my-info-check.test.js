@@ -210,3 +210,51 @@ describe('PART 4 내 정보 확인: 이어서 찾기', () => {
     expect(again.node.querySelector('#mr-my-info-status')?.textContent).toMatch(/^We could not find it/);
   });
 });
+
+describe('PART 4 내 정보 확인: #404 리뷰 반영', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  it('+82 국제 번호로 입력해도 서류의 010 번호를 찾는다 (+82 없이 8210… 12자리도)', () => {
+    for (const raw of ['+82 10-1234-5678', '+821012345678', '821012345678']) {
+      expect(finds(raw, '연락처 010-1234-5678'), raw).toHaveLength(1);
+      expect(finds(raw, '연락처 +82 10 1234 5678'), raw).toHaveLength(1);
+    }
+  });
+
+  it('1982년생 등록번호(82…로 시작하는 13자리)는 국제 번호로 바꾸지 않는다', () => {
+    expect(finds('821015-1234567', '등록번호 821015-1234567')).toHaveLength(1);
+    expect(finds('821015-1234567', '등록번호 021015-1234567')).toHaveLength(0);
+  });
+
+  it('영문 이름 사이에 쉼표가 있어도 찾는다', () => {
+    expect(finds('NGUYEN VAN A', '임차인 NGUYEN, VAN A')).toHaveLength(1);
+    expect(finds('NGUYEN, VAN A', '임차인 NGUYEN VAN A')).toHaveLength(1);
+  });
+
+  it('AI에 보내는 글에는 있는데 가린 글 줄에서는 못 찾으면 "못 찾았다"가 아니라 "AI 글에 남아 있다"고 알린다', () => {
+    const analysis = {
+      documents: [mockRegistryDocument, mockLeaseDocument],
+      findings: [...mockRegistryFindings, ...mockLeaseFindings],
+      fields: mockExtractedFields,
+      personGroups: mockPersonGroups,
+    };
+    const edits = { remove: [], add: [] };
+    const plan = createMaskingPlan(analysis.findings, analysis.personGroups, MASKING_PURPOSE.FRAUD_CHECK, edits).data;
+    const masked = applyMaskingPlan(analysis.documents, plan, analysis.findings, analysis.personGroups, edits).data;
+    const onChange = vi.fn();
+    // 가린 글에는 없고 AI에 보내는 요약에만 있는 값
+    const node = renderMaskingReview({
+      analysis,
+      prepared: { maskingPlan: plan, maskedText: masked.maskedText, legend: masked.legend, sentText: { DOC_REGISTRY: 'holder 가상저축은행' } },
+      edits,
+      onChange,
+    });
+    document.body.replaceChildren(node);
+    /** @type {HTMLInputElement} */ (node.querySelector('#mr-my-info')).value = '가상저축은행';
+    /** @type {HTMLButtonElement} */ (node.querySelector('#mr-my-info-find')).click();
+    expect(onChange).not.toHaveBeenCalled();
+    const text = node.querySelector('#mr-my-info-status')?.textContent ?? '';
+    expect(text).toMatch(/^It is still in the text sent to the AI, but we could not hide it here\./);
+    expect(text).not.toMatch(/could not find it/);
+  });
+});

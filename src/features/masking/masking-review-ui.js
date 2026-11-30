@@ -92,6 +92,9 @@ let lastMyInfo = null;
 
 /** "내 정보 확인" 안내 */
 const MY_INFO_TOO_SHORT = 'Type at least 2 letters, or at least 6 digits for a number.';
+const MY_INFO_ONLY_IN_AI =
+  'It is still in the text sent to the AI, but we could not hide it here. ' +
+  'If you ticked "Show" for it in the table above, untick it. Otherwise, choose a purpose that does not send this document, or do not send the prompt.';
 const MY_INFO_NOT_FOUND =
   'We could not find it in the text. This does not prove it is hidden: check the page images yourself, because text read from photos can have errors. ' +
   'If it was already replaced with a role name like [Tenant_C], that is expected.';
@@ -479,7 +482,8 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
     }
     if (found.matches.length === 0) {
       lastMyInfo = null;
-      myStatus.textContent = MY_INFO_NOT_FOUND;
+      // AI에 보내는 글(등기부 요약 등)에는 남아 있는데 가린 글 줄에서는 못 찾은 경우: "못 찾았다"고 하면 반대로 알려 주는 셈이다 (#404 리뷰)
+      myStatus.textContent = found.inAiText ? MY_INFO_ONLY_IN_AI : MY_INFO_NOT_FOUND;
       return;
     }
     // 찾은 글자를 "Hide selected text"와 같은 방법으로 가린다 (같은 글자는 모든 줄에서, PDF에서도 덮임)

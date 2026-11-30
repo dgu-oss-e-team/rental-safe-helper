@@ -3,7 +3,8 @@
  * PART 4. "내 정보 확인": 사용자가 자기 이름·전화번호·등록번호를 입력하면, 가린 글에 그 값이 남아 있는지 찾는다.
  * (지도 교수님 제안, 11/30 상욱님 검토) 외국인은 한국어 원문에서 글자를 골라 가리기 어렵지만 자기 정보는 알고 있다.
  *
- * - 모양이 달라도 찾는다: "010-1234-5678" = "01012345678" = "010 1234 5678", "홍길동" = "홍 길 동", "NGUYEN VAN A" = "nguyen van a"
+ * - 모양이 달라도 찾는다: "010-1234-5678" = "01012345678" = "010 1234 5678" = "+82 10-1234-5678",
+ *   "홍길동" = "홍 길 동", "NGUYEN VAN A" = "nguyen van a" = "NGUYEN, VAN A"
  * - 찾는 곳: ④ 확인 화면의 가린 글 줄(previewLines, 마스킹 PDF와 같은 글)과 AI에 실제로 보내는 글(prepared.sentText)
  *   사기 점검은 등기부·인적사항 칸을 요약으로 보내서 두 글이 다르다. 가리기는 줄 위치가 있는 가린 글 줄로 한다.
  * - 너무 짧은 값은 막는다 (글자 2자 미만, 숫자만이면 6자리 미만): 흔한 글자를 통째로 가리지 않게
@@ -12,8 +13,8 @@
 
 /** 숫자 사이에 끼어도 되는 글자 (전화번호·등록번호를 다르게 적은 경우) */
 const NUMBER_GAP = '[\\s.\\-]*';
-/** 이름 글자 사이에 끼어도 되는 글자 (OCR이 한 글자씩 띄어 읽은 경우) */
-const NAME_GAP = '\\s*';
+/** 이름 글자 사이에 끼어도 되는 글자 (OCR이 한 글자씩 띄어 읽은 경우, "NGUYEN, VAN A"처럼 쉼표를 넣은 경우) */
+const NAME_GAP = '[\\s,]*';
 /** 숫자만으로 볼 때 최소 자릿수 / 이름으로 볼 때 최소 글자 수 */
 const MIN_DIGITS = 6;
 const MIN_LETTERS = 2;
@@ -34,10 +35,16 @@ export function myInfoPattern(raw) {
     // 숫자 값 (전화번호·등록번호): 숫자만 이어서 비교하고, 앞뒤에 다른 숫자가 붙으면 다른 번호다
     const digits = text.replace(/\D/g, '');
     if (digits.length < MIN_DIGITS) return { ok: false, reason: 'TOO_SHORT' };
-    return { ok: true, pattern: new RegExp(`(?<!\\d)${digits.split('').join(NUMBER_GAP)}(?!\\d)`, 'g') };
+    // 국제 번호(+82 10-1234-5678)는 서류에 010-1234-5678로 적혀 있다. 둘 다 찾는다.
+    // "+82"로 시작하거나 "8210…" 12자리일 때만 (1982년생 등록번호 "82…" 13자리와 헷갈리지 않게)
+    const local = /^\+\s*82/.test(text) || (digits.startsWith('8210') && digits.length === 12) ? `0${digits.slice(2)}` : null;
+    const spaced = (/** @type {string} */ d) => d.split('').join(NUMBER_GAP);
+    const body = local ? `(?:${spaced(digits)}|${spaced(local)})` : spaced(digits);
+    return { ok: true, pattern: new RegExp(`(?<!\\d)${body}(?!\\d)`, 'g') };
   }
   // 이름 등 글자 값: 띄어쓰기를 빼고 비교, 영문은 대소문자 무시
-  const compact = text.replace(/\s+/g, '');
+  // 띄어쓰기와 쉼표는 빼고 비교한다 (서류 쪽 띄어쓰기·쉼표는 NAME_GAP이 넘어간다)
+  const compact = text.replace(/[\s,]+/g, '');
   if (compact.length < MIN_LETTERS) return { ok: false, reason: 'TOO_SHORT' };
   const body = [...compact].map(escape).join(NAME_GAP);
   // 영문 이름은 더 긴 낱말의 일부("KIM" ⊂ "KIMCHI")를 찾지 않게 앞뒤가 영문이 아니어야 한다
