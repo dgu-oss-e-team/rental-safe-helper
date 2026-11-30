@@ -1,7 +1,7 @@
 // @ts-check
 /** PART 5. ① 서류 올리기 화면 */
 
-import { el, button, card, actions } from '../ui.js';
+import { el, button, card, actions, imageViewer } from '../ui.js';
 import { resumeStep } from '../step-history.js';
 import { addPicked, removePhoto, isPdf } from '../photo-pages.js';
 import { uploadTypeNotices } from '../upload-check.js';
@@ -221,37 +221,6 @@ function releaseUnused(keep) {
 }
 
 /**
- * 크게 보기 창 (사진 한 장). 닫기 버튼과 Esc로 닫는다.
- * @returns {{ node: HTMLDialogElement, open: (url: string, caption: string) => void }}
- */
-function photoViewer() {
-  const img = /** @type {HTMLImageElement} */ (el('img', { class: 'viewer-image', alt: '' }));
-  const caption = el('p', { class: 'viewer-caption', id: 'file-viewer-caption' }, []);
-  const node = /** @type {HTMLDialogElement} */ (
-    el('dialog', { id: 'file-viewer', class: 'file-viewer', 'aria-labelledby': 'file-viewer-caption' }, [
-      caption,
-      img,
-      actions([button('Close', () => close(), { id: 'file-viewer-close', variant: 'secondary' })]),
-    ])
-  );
-  const close = () => {
-    if (typeof node.close === 'function' && node.open) node.close();
-    else node.removeAttribute('open');
-  };
-  return {
-    node,
-    open(url, text) {
-      img.src = url;
-      img.alt = text;
-      caption.textContent = text;
-      if (typeof node.showModal === 'function') node.showModal();
-      else node.setAttribute('open', '');
-      document.getElementById('file-viewer-close')?.focus();
-    },
-  };
-}
-
-/**
  * 파일 고르는 칸 하나
  * 칸에는 PDF 한 개 또는 사진 여러 장이 들어간다 (#268). 사진은 고를 때마다 뒤에 덧붙는다.
  * @param {{
@@ -265,7 +234,7 @@ function photoViewer() {
  *   notice: string | null,
  *   typeNotices: string[],
  *   onChange: (value: import('../photo-pages.js').SlotValue, notice?: string | null) => void,
- *   viewer: ReturnType<typeof photoViewer>,
+ *   viewer: ReturnType<typeof imageViewer>,
  *   need: import('../purposes.js').DocNeed,
  *   extra?: string | null,
  * }} opts
@@ -367,7 +336,7 @@ function filePicker({ id, label, sub, kind, hint, docName, current, notice, type
  * @param {string} docName
  * @param {File[]} photos
  * @param {(value: import('../photo-pages.js').SlotValue) => void} onChange
- * @param {ReturnType<typeof photoViewer>} viewer
+ * @param {ReturnType<typeof imageViewer>} viewer
  */
 function photoList(id, docName, photos, onChange, viewer) {
   // 사진만이면 "Page 1, 2…", PDF가 섞이면 PDF 한 개가 여러 쪽일 수 있어 "File 1, 2…"로 센다 (#298)
@@ -423,7 +392,7 @@ export function uploadScreen(state, act) {
     (value === null ? [] : Array.isArray(value) ? value : [value]).map((f) => state.uploadTypes.get(f));
   // 칸에서 빠진 파일의 미리 보기 주소 정리
   releaseUnused(new Set([registry, lease].flat().filter((f) => f instanceof File)));
-  const viewer = photoViewer();
+  const viewer = imageViewer();
   const info = purposeInfo(state.purpose);
   // 고른 목적에 필요한 서류가 빠졌을 때의 안내 (#380). 막지 않고 알려 주기만 한다.
   const missing = missingDocNotices(state.purpose, state.files);

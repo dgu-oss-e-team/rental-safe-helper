@@ -1072,6 +1072,31 @@ button.purpose-change {
   background: #fff;
 }
 
+/* 쪽 그림을 누르면 크게 보기: 버튼 모양 없이 그림만, 마우스를 올리면 테두리 색만 바뀜 */
+.page-preview-button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: zoom-in;
+}
+
+.page-preview-button:hover .page-preview {
+  border-color: var(--brand);
+}
+
+/* 가린 쪽 크게 보기 창: 글자를 읽을 수 있게 사진 창보다 넓게 */
+#page-viewer {
+  width: min(96vw, 960px);
+}
+
+#page-viewer .viewer-image {
+  max-height: 80vh;
+}
+
 pre,
 textarea {
   margin: 0;
