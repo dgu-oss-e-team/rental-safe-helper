@@ -91,3 +91,34 @@ export function card(title, children, extraClass) {
 export function actions(buttons) {
   return el('div', { class: 'actions' }, buttons);
 }
+
+/**
+ * 그림 한 장을 크게 보는 창. 닫기 버튼과 Esc로 닫는다.
+ * ① 올린 사진(upload.js)과 ③ 가린 쪽 미리보기(review.js)가 함께 쓴다.
+ * 그림 주소와 설명 글만 받는다. 어디에도 저장하거나 보내지 않는다.
+ * @param {string} [id]  창 id (닫기 버튼은 `${id}-close`, 설명 글은 `${id}-caption`)
+ * @returns {{ node: HTMLDialogElement, open: (url: string, caption: string) => void }}
+ */
+export function imageViewer(id = 'file-viewer') {
+  const img = /** @type {HTMLImageElement} */ (el('img', { class: 'viewer-image', alt: '' }));
+  const caption = el('p', { class: 'viewer-caption', id: `${id}-caption` }, []);
+  const close = () => {
+    if (typeof node.close === 'function' && node.open) node.close();
+    else node.removeAttribute('open');
+  };
+  const closeButton = button('Close', () => close(), { id: `${id}-close`, variant: 'secondary' });
+  const node = /** @type {HTMLDialogElement} */ (
+    el('dialog', { id, class: 'file-viewer', 'aria-labelledby': `${id}-caption` }, [caption, img, actions([closeButton])])
+  );
+  return {
+    node,
+    open(url, text) {
+      img.src = url;
+      img.alt = text;
+      caption.textContent = text;
+      if (typeof node.showModal === 'function') node.showModal();
+      else node.setAttribute('open', '');
+      closeButton.focus();
+    },
+  };
+}

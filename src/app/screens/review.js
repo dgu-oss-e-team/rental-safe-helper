@@ -1,7 +1,7 @@
 // @ts-check
 /** PART 5. ④ 보내기 전 확인 화면 (확인 내용은 PART 4 자리) */
 
-import { el, button, card, actions } from '../ui.js';
+import { el, button, card, actions, imageViewer } from '../ui.js';
 import { slots, DOCUMENT_TEXT } from '../slots.js';
 import { currentAnalysis } from '../app-state.js';
 import { errorHelp } from '../error-help.js';
@@ -60,9 +60,11 @@ function isPreviewReady(state) {
 
 /**
  * 마스킹 PDF 미리보기 (PDF와 같은 방법으로 그린 페이지 이미지)
+ * 쪽 그림이 작아서, 누르면 크게 보기 창(viewer)에서 그 쪽을 크게 보여 준다. 이미 가린 그림이라 원본 글자는 없다.
  * @param {ReturnType<typeof import('../app-state.js').initialState>} state
+ * @param {ReturnType<typeof imageViewer>} viewer
  */
-function pdfPreview(state) {
+export function pdfPreview(state, viewer) {
   if (!isPreviewReady(state)) {
     return el('p', { class: 'busy', role: 'status' }, [
       el('span', { class: 'spinner', 'aria-hidden': 'true' }),
@@ -79,15 +81,17 @@ function pdfPreview(state) {
         doc.error
           ? el('p', { class: 'warning' }, [`Preview not available. ${errorHelp({ step: 'preview', code: doc.error.code }).title}`])
           : null,
-        ...doc.pages.map((pg) =>
-          el('img', {
-            class: 'page-preview',
-            src: pg.url,
-            width: String(pg.width),
-            height: String(pg.height),
-            alt: `Masked page ${pg.pageIndex + 1} of the ${name}`,
-          }),
-        ),
+        ...doc.pages.map((pg) => {
+          const text = `Masked page ${pg.pageIndex + 1} of the ${name}`;
+          // 그림 설명은 버튼 이름으로 한 번만 읽히게 한다 (그림 alt는 비움)
+          const open = el(
+            'button',
+            { type: 'button', class: 'page-preview-button', 'aria-label': `View larger: ${text}`, 'aria-haspopup': 'dialog' },
+            [el('img', { class: 'page-preview', src: pg.url, width: String(pg.width), height: String(pg.height), alt: '' })],
+          );
+          open.addEventListener('click', () => viewer.open(pg.url, text));
+          return open;
+        }),
       ]);
     }),
   );
@@ -138,6 +142,8 @@ export function reviewScreen(state, act) {
   const changePurpose = button('Change', () => act.goTo('results'), { id: 'review-change-purpose', variant: 'secondary' });
   changePurpose.classList.add('text-button');
   changePurpose.setAttribute('aria-label', 'Change purpose on the results screen');
+  // 쪽 그림 크게 보기 창. 표를 고치면 화면을 다시 그리므로 그때는 창도 닫힌다 (새로 그린 그림을 다시 누르면 됨)
+  const viewer = imageViewer('page-viewer');
 
   return el('div', { class: 'review-screen' }, [
     el('div', { class: 'page-head' }, [
@@ -174,8 +180,10 @@ export function reviewScreen(state, act) {
         card(
           'How the masked PDF will look',
           [
-            el('p', { class: 'hint' }, ['The PDF you download is made from these page images. Black boxes and role names replace the hidden parts.']),
-            pdfPreview(state),
+            el('p', { class: 'hint' }, [
+              'The PDF you download is made from these page images. Black boxes and role names replace the hidden parts. Tap a page to see it larger.',
+            ]),
+            pdfPreview(state, viewer),
           ],
           'preview-card',
         ),
@@ -193,5 +201,6 @@ export function reviewScreen(state, act) {
         button('Create masked PDF and AI prompt', () => act.finish(), { disabled: !state.reviewed }),
       ]),
     ]),
+    viewer.node,
   ]);
 }
