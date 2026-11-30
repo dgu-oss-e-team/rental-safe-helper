@@ -333,7 +333,9 @@ function filePicker({ id, label, sub, kind, hint, docName, current, notice, type
   const buttonText = photosOnly ? 'Add another page' : current ? 'Add another file' : 'Choose file or photos';
   const statusText = list ? listStatus(list) : pdf ? pdf.name : 'No file chosen';
 
-  return el('div', { class: `picker upbox${current ? ' has-file' : ''}`, 'data-need': need }, [
+  // 파일이 들어 있으면 초록 칸. 다른 서류로 보이면(#365) 초록("됐어요")이 아니라 경고 색 칸으로 둔다
+  const boxState = !current ? '' : typeNotices.length > 0 ? ' has-file has-type-warning' : ' has-file';
+  return el('div', { class: `picker upbox${boxState}`, 'data-need': need }, [
     el('div', { class: 'picker-head' }, [
       icon(kind === 'registry' ? ICON.registry : ICON.lease),
       el('label', { for: id, class: 'picker-title' }, [el('strong', {}, [label]), el('small', {}, [sub])]),

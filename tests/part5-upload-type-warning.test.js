@@ -108,6 +108,23 @@ describe('PART 5 ① 화면: 파일 이름 아래 안내', () => {
     expect(/** @type {HTMLButtonElement} */ (node.querySelector('#run')).disabled).toBe(false);
   });
 
+  it('다른 서류로 보이는 칸은 초록("됐어요")이 아니라 경고 색 칸이다, 맞는 칸은 그대로 초록', () => {
+    const a = pdf('a.pdf');
+    const b = pdf('b.pdf');
+    const node = render({ registry: a, lease: b }, new Map([[a, LEASE_CONTRACT], [b, LEASE_CONTRACT]]));
+    const box = (/** @type {string} */ id) => node.querySelector(`#${id}`)?.closest('.upbox');
+    expect(box('registry-file')?.classList.contains('has-type-warning')).toBe(true);
+    expect(box('lease-file')?.classList.contains('has-type-warning')).toBe(false);
+    expect(box('lease-file')?.classList.contains('has-file')).toBe(true);
+  });
+
+  it('아직 보는 중이거나 사진이면 경고 색 칸이 아니다', () => {
+    const a = pdf('a.pdf');
+    const node = render({ registry: a, lease: [photo('p1.jpg')] }, new Map());
+    expect(node.querySelector('.has-type-warning')).toBeNull();
+    expect(node.querySelectorAll('.upbox.has-file')).toHaveLength(2);
+  });
+
   it('안내에 파일 이름을 넣지 않는다', () => {
     const f = pdf('홍가상_계약서.pdf');
     const node = render({ registry: f }, new Map([[f, LEASE_CONTRACT]]));
