@@ -11,6 +11,7 @@ let cachedWorker = null;
 async function getWorker() {
   if (!cachedWorker) {
     const base = import.meta.env.BASE_URL || '/';
+    // Re-copy worker.min.js and *-lstm.wasm.js into public/tesseract/ whenever tesseract.js is updated
     const worker = await createWorker('kor+eng', 1, {
       workerPath: `${base}tesseract/worker.min.js`,
       corePath: `${base}tesseract/`,
