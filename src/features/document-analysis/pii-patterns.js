@@ -452,3 +452,41 @@ export function findPatternPII(text) {
   }
   return results.sort((a, b) => a.start - b.start);
 }
+
+/**
+ * 좁은 표 칸에서 두 줄로 나뉜 번호의 윗조각: 하이픈으로 끝난 번호 "11140-2019-", "02-2265-"
+ * (법무부 주택임대차표준계약서 중개사 칸: 등록번호·전화가 "중 11140-2019- 02-2265-" / … / "00321 0147"로 읽힌다)
+ * 0으로 시작하는 "0N-NNNN-"은 전화번호, 나머지는 등록번호로 본다. 조각만 있어도 가린다.
+ * @param {string} text
+ * @returns {{type: string, value: string, start: number, end: number}[]}
+ */
+export function findDanglingNumberHeads(text) {
+  /** @type {{type: string, value: string, start: number, end: number}[]} */
+  const results = [];
+  for (const m of text.matchAll(/(?<![\d-])\d{2,5}-\d{2,4}-(?=[ \t]|$)/gm)) {
+    const value = m[0];
+    const type = /^0\d{1,2}-\d{3,4}-$/.test(value) ? PII_TYPE.PHONE_NUMBER : PII_TYPE.REGISTRY_ID;
+    results.push({ type, value, start: m.index ?? 0, end: (m.index ?? 0) + value.length });
+  }
+  return results;
+}
+
+/** 아랫조각만 있는 줄: "00321 0147", "사 00321 0147" (세로 칸 이름 한 글자가 앞에 붙을 수 있다) */
+const DANGLING_TAIL_LINE = /^\s*(?:[가-힣][ \t]+)?\d{3,5}(?:[ \t]+\d{3,5})*\s*$/;
+
+/**
+ * 윗조각(findDanglingNumberHeads) 뒤 몇 줄 안에 나온 아랫조각을 찾는다. 줄 전체가 숫자 조각일 때만.
+ * 조각 순서대로 윗조각의 종류를 붙인다. (윗조각보다 조각이 많으면 마지막 종류)
+ * @param {string} text
+ * @param {string[]} types 윗조각들의 종류 (순서대로)
+ * @returns {{type: string, value: string, start: number, end: number}[]}
+ */
+export function findDanglingNumberTails(text, types) {
+  if (types.length === 0 || !DANGLING_TAIL_LINE.test(text)) return [];
+  return [...text.matchAll(/\d{3,5}/g)].map((m, i) => ({
+    type: types[Math.min(i, types.length - 1)],
+    value: m[0],
+    start: m.index ?? 0,
+    end: (m.index ?? 0) + m[0].length,
+  }));
+}

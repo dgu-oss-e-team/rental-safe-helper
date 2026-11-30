@@ -14,7 +14,7 @@
  */
 
 import { ok, fail, ERROR_CODE, DOCUMENT_TYPE, PII_TYPE, REVIEW_STATUS, SOURCE_TYPE, isValidBBox } from '../../shared/document-model.js';
-import { findPatternPII } from './pii-patterns.js';
+import { findPatternPII, findDanglingNumberHeads, findDanglingNumberTails } from './pii-patterns.js';
 import { toFormalAddress } from './address-normalizer.js';
 import {
   findPeople,
@@ -35,6 +35,9 @@ import {
   followsNameField,
   roleAnchorsIn,
   findSignatureNames,
+  findSignatureCellNames,
+  verticalRoleOf,
+  isAgentRow,
   findFloorUnits,
   addressPiecesOf,
 } from './name-detector.js';
@@ -149,6 +152,14 @@ function scanDocument(document) {
   /** @type {{ order: number, start: number, role: string | null, anchorBefore: boolean }[]} "성명(법인명)" 칸의 회사 이름 위치 */
   const corporateFields = [];
   const ocr = document.sourceType === SOURCE_TYPE.IMAGE || document.sourceType === SOURCE_TYPE.IMAGE_PDF;
+  /** 블록 순서대로 (아랫 블록 글을 보려고) */
+  const allBlocks = document.pages.flatMap((p) => p.blocks);
+  /**
+   * 좁은 칸에서 두 줄로 나뉜 번호: 윗조각("11140-2019-")의 종류와, 아랫조각("00321")을 기다릴 남은 블록 수
+   * (법무부 주택임대차표준계약서 중개사 칸)
+   * @type {{ types: string[], left: number }}
+   */
+  let dangling = { types: [], left: 0 };
 
   for (const page of document.pages) {
     for (const block of page.blocks) {
@@ -157,6 +168,20 @@ function scanDocument(document) {
       texts[order] = text;
       /** @type {any[]} */
       const found = [...findPatternPII(text)];
+      // 나뉜 번호의 아랫조각 (윗조각 뒤 몇 줄 안, 줄 전체가 숫자 조각일 때만)
+      if (dangling.left > 0) {
+        const tails = findDanglingNumberTails(text, dangling.types).filter((t) => !overlapsAny(found, t));
+        found.push(...tails);
+        dangling = tails.length > 0 ? { types: [], left: 0 } : { ...dangling, left: dangling.left - 1 };
+      }
+      const heads = findDanglingNumberHeads(text).filter((h) => !overlapsAny(found, h));
+      if (heads.length > 0) {
+        found.push(...heads);
+        dangling = { types: heads.map((h) => h.type), left: 4 };
+      }
+      // 세로로 쓴 역할 칸("임 / 대 / 인")의 줄이면 그 역할을 이어받게 한다 (주택임대차표준계약서 서명란)
+      // 바로 아래 "대 리 인" 줄은 역할을 지운다: 대리인이 임대인·임차인으로 잡히지 않게 (#410 정연님 리뷰)
+      role = isAgentRow(text) ? null : (verticalRoleOf(prevText, text) ?? role);
       const people = findPeople(text, role);
       const afterField = findNameAfterFieldBlock(prevText, text, role);
       const split = afterField.filter((p) => !people.some((q) => q.start === p.start));
@@ -164,6 +189,10 @@ function scanDocument(document) {
       const signed = ocr
         ? findSignatureNames(text).filter((p) => ![...people, ...split].some((q) => p.start < q.end && q.start < p.end))
         : [];
+      // 주택임대차표준계약서 서명란: 칸 이름과 다른 줄에 온 이름, 두 줄로 나뉜 이름 조각
+      const cellNames = findSignatureCellNames(text, allBlocks[order]?.text ?? '').filter(
+        (p) => ![...people, ...split, ...signed].some((q) => p.start < q.end && q.start < p.end),
+      );
       const blockAnchors = roleAnchorsIn(text);
       // 괄호 안 낱말은 칸 설명이라 역할 칸이 아니다: "(대표 사무소 소재지)"의 "대표"
       for (const a of blockAnchors) {
@@ -173,7 +202,7 @@ function scanDocument(document) {
       // 이름에는 fieldName·anchorBefore를 더 붙이므로 any로 둔다
       // 사진 서류: 전유부분 표의 층·호수 ("제3충 제203호"처럼 OCR이 잘못 읽어 위쪽 주소와 글자가 달라도)
       const floorUnits = ocr ? findFloorUnits(text) : [];
-      for (const r of /** @type {any[]} */ ([...people, ...split, ...signed, ...findAddresses(text), ...floorUnits])) {
+      for (const r of /** @type {any[]} */ ([...people, ...split, ...signed, ...cellNames, ...findAddresses(text), ...floorUnits])) {
         if (overlapsAny(found, r)) continue;
         const line = firstLine + (text.slice(0, r.start).match(/\n/g)?.length ?? 0);
         if (r.type === PII_TYPE.PERSON_NAME && termLines.has(line)) Object.assign(r, { role: null, birthDate: null });
