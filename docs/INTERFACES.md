@@ -399,6 +399,10 @@ Unconfirmed register records: 1 (could not read what they are, check the origina
   - 개인정보 표에서 AI 글에 그대로 들어가지 않는 항목(요약으로 보내는 등기부, 요약으로 바꾼 인적사항 칸, 이 목적에 보내지 않는 서류)의 "Show" 옆에 "Show는 마스킹 PDF만 바꾼다"는 안내를 붙인다. 한 줄에 묶인 항목 중 일부만 해당하면 "일부만" 안내. 🔒 항목은 안내 없음.
   - 요약으로 보내는 등기부는 실제로 보내는 요약 글(`prepared.sentText`)을 "Sent to the AI" 카드로 보여 주고, 서류마다 AI에 어떻게 가는지(`prepared.sending`) 적는다 (#373).
   - 판단 함수: PART 4 `masking-review-ui.js`의 `notSentAsWritten(analysis, prepared)` → findingId별 `'SUMMARY' | 'OMIT'`
+- **내 정보 확인** (④ 확인 화면, 지도 교수님 제안): 사용자가 자기 이름·전화번호·등록번호를 입력하면 가린 글 줄(마스킹 PDF와 같은 글)과 `prepared.sentText`(AI에 실제로 보내는 글)에서 찾는다.
+  - 모양이 달라도 찾는다(숫자는 하이픈·띄어쓰기·점 무시, 이름은 띄어쓰기·영문 대소문자 무시). 글자 2자 미만, 숫자만이면 6자리 미만은 막는다.
+  - 찾으면 "Hide selected text"와 같은 `addSelection()`으로 가린다(edits의 `add`, PDF·등기부 요약·보내기 전 검사에 모두 반영). 못 찾으면 "가려졌다"가 아니라 "찾지 못했다, 페이지 그림을 직접 확인하라"고 안내한다.
+  - 입력한 값은 입력칸에서 바로 지우고, 저장·전송·콘솔 출력하지 않는다. 찾는 함수는 `my-info-check.js`의 `findMyInfo()`.
 
 ```text
 Personal information section of the contract: extracted items (the original lines are not sent).

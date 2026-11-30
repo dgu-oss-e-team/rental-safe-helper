@@ -29,6 +29,7 @@
  *   send-mode.js, registry-summary.js   목적별로 보낼 방식, 등기부 요약 (원문 대신 뽑은 항목)
  *   contract-party-summary.js   계약서 인적사항 칸만 요약으로 바꾸기
  *   alias-utils.js           요약에서 같이 쓰는 가명 고르기·회사 이름 비교
+ *   my-info-check.js         ④ "내 정보 확인": 입력한 값을 모양이 달라도 찾기
  *   user-edits.js, review-model.js, masking-review-ui.js   ④ 확인 화면과 사용자 수정
  */
 

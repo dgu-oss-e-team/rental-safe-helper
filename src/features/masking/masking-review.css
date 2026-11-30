@@ -210,3 +210,35 @@
   margin-top: 4px;
   max-width: 220px;
 }
+
+/* 내 정보 확인 (지도 교수님 제안) */
+.mr-my-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--line, #dcd9d0);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.mr-my-info h3 {
+  margin: 0;
+}
+
+.mr-my-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mr-my-row input {
+  flex: 1 1 200px;
+  min-height: 44px;
+}
+
+.mr-my-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

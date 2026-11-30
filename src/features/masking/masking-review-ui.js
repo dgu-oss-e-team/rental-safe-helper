@@ -24,6 +24,8 @@ import { buildReviewRows, setRowShown, addSelection, removeAdd, hiddenPlacesNote
 import { applyMaskingPlan } from './apply-masking-plan.js';
 // 계약서 인적사항 칸 범위 (요약으로 바뀐 칸 안의 항목을 찾을 때)
 import { normalizeRanges } from './contract-party-summary.js';
+// 내 정보 확인: 입력한 값을 모양이 달라도 찾는다
+import { findMyInfo } from './my-info-check.js';
 
 /** 개인정보 종류 → 화면 이름 (화면 문구는 영어, 제안서 기준) */
 const TYPE_TEXT = {
@@ -80,6 +82,22 @@ let lastHideNote = null;
  * (개선 목록 11번: 한국어 원문은 기본으로 접는다)
  */
 let koreanOpen = false;
+
+/**
+ * "내 정보 확인"으로 방금 가린 결과. 가리면 화면을 새로 그리므로 안내와 되돌리기를 위해 기억해 둔다.
+ * 입력한 값은 넣지 않는다 (가린 줄의 id와 안내 글만).
+ * @type {{ purpose: string, addedIds: string[], text: string, announced?: boolean } | null}
+ */
+let lastMyInfo = null;
+
+/** "내 정보 확인" 안내 */
+const MY_INFO_TOO_SHORT = 'Type at least 2 letters, or at least 6 digits for a number.';
+const MY_INFO_ONLY_IN_AI =
+  'It is still in the text sent to the AI, but we could not hide it here. ' +
+  'If you ticked "Show" for it in the table above, untick it. Otherwise, choose a purpose that does not send this document, or do not send the prompt.';
+const MY_INFO_NOT_FOUND =
+  'We could not find it in the text. This does not prove it is hidden: check the page images yourself, because text read from photos can have errors. ' +
+  'If it was already replaced with a role name like [Tenant_C], that is expected.';
 
 /** 화면을 그린 뒤 안내 글을 넣기까지 기다리는 시간. 화면 읽기 프로그램이 "바뀐 내용"으로 읽게 한다. (ms) */
 const ANNOUNCE_DELAY = 100;
@@ -409,6 +427,101 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
     onChange(r.edits);
   });
 
+  // ── 내 정보 확인 (지도 교수님 제안): 자기 이름·번호를 입력하면 가린 글에 남았는지 찾아 가린다 ──
+  if (lastMyInfo && lastMyInfo.purpose !== purpose) lastMyInfo = null;
+  // 방금 가린 결과가 아직 edits에 있을 때만 안내와 되돌리기를 보여 준다 (다른 곳에서 Undo하면 사라짐)
+  const myInfoNow =
+    lastMyInfo && (lastMyInfo.addedIds.length === 0 || lastMyInfo.addedIds.every((id) => edits?.add?.some((a) => a.id === id)))
+      ? lastMyInfo
+      : null;
+  const myInput = /** @type {HTMLInputElement} */ (
+    el('input', {
+      type: 'text',
+      id: 'mr-my-info',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-describedby': 'mr-my-info-hint',
+    })
+  );
+  const myStatus = el('p', { class: 'mr-note mr-my-status', id: 'mr-my-info-status', role: 'status' }, []);
+  if (myInfoNow) {
+    // 다시 그린 칸에 넣는다. 처음 알릴 때는 조금 뒤에 넣어 화면 낭독기가 "바뀐 내용"으로 읽게 한다
+    const entry = myInfoNow;
+    if (entry.announced) myStatus.textContent = entry.text;
+    else
+      setTimeout(() => {
+        if (!myStatus.isConnected) return;
+        myStatus.textContent = entry.text;
+        entry.announced = true;
+      }, ANNOUNCE_DELAY);
+  }
+  const myUndo =
+    myInfoNow && myInfoNow.addedIds.length > 0
+      ? el('button', { type: 'button', class: 'secondary mr-my-undo', id: 'mr-my-info-undo' }, ['Undo'])
+      : null;
+  myUndo?.addEventListener('click', () => {
+    const ids = new Set(myInfoNow?.addedIds ?? []);
+    lastMyInfo = null;
+    onChange({ remove: [...(edits?.remove ?? [])], add: (edits?.add ?? []).filter((a) => !ids.has(a.id)).map((a) => ({ ...a })) });
+  });
+  const myButton = el('button', { type: 'button', id: 'mr-my-info-find' }, ['Find and hide']);
+  myButton.addEventListener('click', () => {
+    const found = findMyInfo(
+      myInput.value,
+      previewLines,
+      Object.values(/** @type {any} */ (prepared).sentText ?? {}),
+    );
+    // 입력한 값은 화면·기억 어디에도 남기지 않는다 (찾은 글자는 "Text you hid"에 나오는 것과 같다)
+    myInput.value = '';
+    // 앞에서 가린 결과의 안내·Undo는 이번 결과로 바뀌므로 지운다 (가린 것은 "Text you hid"에서 되돌릴 수 있다)
+    myUndo?.remove();
+    if (!found.ok) {
+      myStatus.textContent =
+        found.reason === 'EMPTY' ? 'Type your name, phone number or registration number first.' : MY_INFO_TOO_SHORT;
+      return;
+    }
+    if (found.matches.length === 0) {
+      lastMyInfo = null;
+      // AI에 보내는 글(등기부 요약 등)에는 남아 있는데 가린 글 줄에서는 못 찾은 경우: "못 찾았다"고 하면 반대로 알려 주는 셈이다 (#404 리뷰)
+      myStatus.textContent = found.inAiText ? MY_INFO_ONLY_IN_AI : MY_INFO_NOT_FOUND;
+      return;
+    }
+    // 찾은 글자를 "Hide selected text"와 같은 방법으로 가린다 (같은 글자는 모든 줄에서, PDF에서도 덮임)
+    let next = edits;
+    const before = new Set((edits?.add ?? []).map((a) => a.id));
+    for (const { line, value } of found.matches) {
+      const r = addSelection(next, { ...line, value }, previewLines);
+      if (r.ok) next = r.edits;
+    }
+    const addedIds = (next?.add ?? []).map((a) => a.id).filter((id) => !before.has(id));
+    if (addedIds.length === 0) {
+      lastMyInfo = null;
+      myStatus.textContent = 'You already hid this. Check the page images too.';
+      return;
+    }
+    const places = new Set(addedIds.map((id) => {
+      const a = next?.add?.find((x) => x.id === id);
+      return `${a?.documentId}::${a?.blockId}`;
+    })).size;
+    const where = found.inAiText ? ', including the text sent to the AI' : '';
+    lastMyInfo = {
+      purpose,
+      addedIds,
+      text: `Found it in ${places} ${places === 1 ? 'place' : 'places'}${where}, and hid it. Check the page images too: text read from photos can have errors.`,
+    };
+    onChange(/** @type {any} */ (next));
+  });
+  const myInfoSection = el('section', { class: 'mr-my-info', 'aria-labelledby': 'mr-my-info-title' }, [
+    el('h3', { id: 'mr-my-info-title' }, ['Check your own information']),
+    el('p', { class: 'mr-note', id: 'mr-my-info-hint' }, [
+      'Type your name, phone number or registration number. We look for it in the text and hide it if it is still there. ',
+      'What you type is not saved or sent anywhere.',
+    ]),
+    el('label', { for: 'mr-my-info' }, ['Your information']),
+    el('div', { class: 'mr-my-row' }, [myInput, myButton]),
+    el('div', { class: 'mr-my-result' }, [myStatus, myUndo]),
+  ]);
+
   // 같은 글자로 가린 줄은 목록에서 한 줄로 묶는다 (Undo하면 전부 함께 되돌아감)
   /** @type {Map<string, any[]>} */
   const addsByValue = new Map();
@@ -484,6 +597,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
           ]),
           el('tbody', {}, tableRows),
         ]),
+
+    // 내 정보 확인: 표 바로 아래 (한국어를 몰라도 쓸 수 있어서 접힌 칸 밖)
+    myInfoSection,
 
     Object.keys(prepared.legend).length > 0
       ? el('div', {}, [
