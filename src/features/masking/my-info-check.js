@@ -37,9 +37,13 @@ export function myInfoPattern(raw) {
     if (digits.length < MIN_DIGITS) return { ok: false, reason: 'TOO_SHORT' };
     // 국제 번호(+82 10-1234-5678)는 서류에 010-1234-5678로 적혀 있다. 둘 다 찾는다.
     // "+82"로 시작하거나 "8210…" 12자리일 때만 (1982년생 등록번호 "82…" 13자리와 헷갈리지 않게)
-    const local = /^\+\s*82/.test(text) || (digits.startsWith('8210') && digits.length === 12) ? `0${digits.slice(2)}` : null;
+    // 국가번호 뒤에 0을 그대로 쓴 "+82 010-…"도 있어서, 앞의 0은 하나만 남긴다 (#404 리뷰)
+    const local =
+      /^\+\s*82/.test(text) || (digits.startsWith('8210') && digits.length === 12) ? `0${digits.slice(2).replace(/^0+/, '')}` : null;
     const spaced = (/** @type {string} */ d) => d.split('').join(NUMBER_GAP);
-    const body = local ? `(?:${spaced(digits)}|${spaced(local)})` : spaced(digits);
+    // 입력한 모양, 국내 모양(010…), 국제 모양(8210…)을 모두 찾는다 (서류에 +82로 적힌 경우도 있어서)
+    const forms = local ? [...new Set([digits, local, `82${local.slice(1)}`])] : [digits];
+    const body = forms.length > 1 ? `(?:${forms.map(spaced).join('|')})` : spaced(digits);
     return { ok: true, pattern: new RegExp(`(?<!\\d)${body}(?!\\d)`, 'g') };
   }
   // 이름 등 글자 값: 띄어쓰기를 빼고 비교, 영문은 대소문자 무시
