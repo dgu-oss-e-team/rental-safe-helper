@@ -117,7 +117,26 @@ rules:
         action: >-
           Check the account holder's name on the original contract yourself. Send money only
           to an account in the landlord's own name, and ask the landlord to confirm the
-          account holder.
+          account holder. If you uploaded a photo, correct the text in the text check step,
+          or upload a clearer photo or the original PDF.
+      CHECK.owner_fallback:
+        explanation: >-
+          We could not read the landlord's name, so we compared the account holder
+          ({accountHolder}) with the owner on the registry ({owner}) instead. They do not
+          appear to be the same person. Money sent to someone who is neither the owner nor
+          the landlord may not count as paid to the landlord.
+        action: >-
+          Ask to see the landlord's ID and compare it with the owner on the registry. Send
+          money only to an account in the landlord's own name, and ask the landlord to
+          confirm the account holder.
+      UNVERIFIABLE.owner_fallback_same:
+        explanation: >-
+          We could not read the landlord's name. The account holder appears to be the owner
+          on the registry ({owner}), but we could not confirm that the account holder is the
+          landlord.
+        action: >-
+          Ask to see the landlord's ID and check that it matches both the owner on the
+          registry and the account holder before you send money.
 
   ADDRESS_MISMATCH:
     title: Property address check

@@ -1068,3 +1068,92 @@ describe('PART 3 동명이인 안내 (notice, #378)', () => {
     expect(r.data.notice).toBeUndefined();
   });
 });
+
+describe('PART 3 임대인 이름을 못 읽었을 때 예금주 ↔ 등기부 소유자 (#이슈번호)', () => {
+  const holder = { findingId: 'PII_L08', name: '이가상', birthDate: null, role: 'ACCOUNT_HOLDER' };
+
+  /** 임대인 이름을 못 읽었고, 예금주(P4)는 소유자(P1)와 다른 사람으로 확정된 상태 */
+  const unreadLandlord = () => {
+    const f = fields();
+    f.contract.landlords = [];
+    f.contract.accountHolders = [holder];
+    const g = groups();
+    g.find((x) => x.personId === 'P4').status = 'CONFIRMED';
+    return { f, g };
+  };
+
+  it('예금주 ≠ 소유자이면 CHECK이고, 근거와 역할 가명만 설명에 쓴다', () => {
+    const { f, g } = unreadLandlord();
+    const r = compareAccountHolderAndLandlord(f, g);
+    expect(r.data.status).toBe(RISK_STATUS.CHECK);
+    expect(r.data.explanation).toContain('could not read the landlord');
+    expect(r.data.explanation).toContain('[AccountHolder_D]');
+    expect(r.data.explanation).toContain('[Owner_A]');
+    expect(r.data.explanation).not.toContain('이가상');
+    expect(r.data.explanation).not.toContain('김철수');
+    expect(r.data.evidence.right.label).toBe('Registry owner');
+    expect(r.data.evidence.right.value).toContain('김철수');
+  });
+
+  it('예금주 = 소유자이면 NO_FLAG가 아니라 UNVERIFIABLE (임대인은 확인하지 못했다)', () => {
+    const f = fields();
+    f.contract.landlords = [];
+    f.contract.accountHolders = [{ ...holder, name: '김철수' }];
+    const g = groups();
+    g.find((x) => x.personId === 'P1').findingIds.push('PII_L08');
+    const r = compareAccountHolderAndLandlord(
+      f,
+      g.filter((x) => x.personId !== 'P4'),
+    );
+    expect(r.data.status).toBe(RISK_STATUS.UNVERIFIABLE);
+    expect(r.data.explanation).toContain('[Owner_A]');
+    expect(r.data.explanation).toContain('could not confirm that the account holder is the landlord');
+  });
+
+  it('예금주 판정이 AMBIGUOUS이면 기존 UNVERIFIABLE 그대로', () => {
+    const f = fields();
+    f.contract.landlords = [];
+    f.contract.accountHolders = [holder];
+    const r = compareAccountHolderAndLandlord(f, groups());
+    expect(r.data.status).toBe(RISK_STATUS.UNVERIFIABLE);
+    expect(r.data.explanation).not.toContain('compared the account holder');
+  });
+
+  it('소유자나 예금주를 못 읽었으면(null) UNVERIFIABLE (NO_FLAG·CHECK로 가지 않는다)', () => {
+    const a = unreadLandlord();
+    a.f.registry.owners = null;
+    expect(compareAccountHolderAndLandlord(a.f, a.g).data.status).toBe(RISK_STATUS.UNVERIFIABLE);
+
+    const b = unreadLandlord();
+    b.f.contract.accountHolders = null;
+    expect(compareAccountHolderAndLandlord(b.f, b.g).data.status).toBe(RISK_STATUS.UNVERIFIABLE);
+  });
+
+  it('임대인 이름을 읽었으면 기존 비교(STOP)를 그대로 쓴다', () => {
+    const f = fields();
+    const g = groups();
+    g.find((x) => x.personId === 'P4').status = 'CONFIRMED';
+    const r = compareAccountHolderAndLandlord(f, g);
+    expect(r.data.status).toBe(RISK_STATUS.STOP);
+    expect(r.data.explanation).not.toContain('could not read the landlord');
+  });
+
+  it('소유자가 회사 이름이면 새 비교를 쓰지 않는다', () => {
+    const { f, g } = unreadLandlord();
+    f.registry.owners[0].name = '가상리츠 주식회사';
+    expect(compareAccountHolderAndLandlord(f, g).data.status).toBe(RISK_STATUS.UNVERIFIABLE);
+  });
+
+  it('assessRisks()에서도 CHECK이고, 이름은 프롬프트에 없다', () => {
+    const { f, g } = unreadLandlord();
+    const risks = assessRisks(f, g);
+    expect(risks.data.find((x) => x.ruleId === 'ACCOUNT_HOLDER_MISMATCH').status).toBe(RISK_STATUS.CHECK);
+    const p = buildPrompt({
+      purpose: MASKING_PURPOSE.FRAUD_CHECK,
+      riskResults: risks.data,
+      maskedText: { DOC_LEASE: 'masked' },
+      legend: {},
+    });
+    for (const secret of ['이가상', '김철수']) expect(p.data).not.toContain(secret);
+  });
+});
