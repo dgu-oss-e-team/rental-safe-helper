@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createMaskingPlan, applyMaskingPlan, validateMaskedText } from '../src/features/masking/index.js';
-import { buildReviewRows, setRowShown, addSelection, removeAdd, nextUserId } from '../src/features/masking/review-model.js';
+import { buildReviewRows, setRowShown, addSelection, removeAdd, nextUserId, boxForValue } from '../src/features/masking/review-model.js';
 import {
   mockRegistryDocument,
   mockLeaseDocument,
@@ -160,5 +160,60 @@ describe('PART 4 미리보기에서 더 가리기 (addSelection / removeAdd)', (
     const after = removeAdd(before, 'USER_001');
     expect(after).toEqual({ remove: ['X'], add: [] });
     expect(before.add).toHaveLength(1);
+  });
+});
+
+describe('PART 4 사용자가 가린 글자의 PDF 상자 (boxForValue, 영록님 확인)', () => {
+  const lineBox = { x: 0.1, y: 0.2, width: 0.8, height: 0.02 };
+  // "[집합건물] 서울 주택임대차계약서" 글자 조각 위치 (PDF 텍스트 추출과 같은 모양)
+  const block = {
+    text: '[집합건물] 서울 주택임대차계약서',
+    bbox: lineBox,
+    spans: [
+      { start: 0, end: 6, bbox: { x: 0.1, y: 0.2, width: 0.1, height: 0.02 } },
+      { start: 7, end: 9, bbox: { x: 0.22, y: 0.2, width: 0.05, height: 0.02 } },
+      { start: 10, end: 18, bbox: { x: 0.3, y: 0.2, width: 0.2, height: 0.02 } },
+    ],
+  };
+  const line = { documentId: 'D', blockId: 'b1', pageIndex: 0, bbox: lineBox, text: block.text, block };
+
+  it('글자 조각 위치를 알면 그 글자가 든 조각만 덮는다 (옆 글자는 덮지 않음)', () => {
+    expect(boxForValue(line, '집합건물')).toEqual({ x: 0.1, y: 0.2, width: 0.1, height: 0.02 });
+  });
+
+  it('위치를 모르면(조각 없음, 원래 글에 값이 없음) 지금처럼 줄 전체를 덮는다', () => {
+    expect(boxForValue({ ...line, block: { ...block, spans: [] } }, '집합건물')).toEqual(lineBox);
+    expect(boxForValue({ ...line, block: undefined }, '집합건물')).toEqual(lineBox);
+    expect(boxForValue(line, '없는글자')).toEqual(lineBox);
+  });
+
+  it('값이 조각 경계를 넘거나 어느 조각에도 안 든 글자가 있으면 줄 전체를 덮는다 (덜 덮지 않게)', () => {
+    const gap = { ...block, spans: [block.spans[0], block.spans[2]] };
+    expect(boxForValue({ ...line, block: gap }, '서울')).toEqual(lineBox);
+  });
+
+  it('addSelection: 같은 글자가 든 다른 줄도 각자 그 글자 부분만 덮는다', () => {
+    const other = {
+      documentId: 'D',
+      blockId: 'b2',
+      pageIndex: 0,
+      bbox: { x: 0.1, y: 0.3, width: 0.8, height: 0.02 },
+      text: '집합건물 표시',
+      block: {
+        text: '집합건물 표시',
+        bbox: { x: 0.1, y: 0.3, width: 0.8, height: 0.02 },
+        spans: [
+          { start: 0, end: 4, bbox: { x: 0.1, y: 0.3, width: 0.08, height: 0.02 } },
+          { start: 5, end: 7, bbox: { x: 0.2, y: 0.3, width: 0.04, height: 0.02 } },
+        ],
+      },
+    };
+    const r = addSelection({ remove: [], add: [] }, { ...line, value: '집합건물' }, [line, other]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.edits.add.map((a) => a.bbox)).toEqual([
+      { x: 0.1, y: 0.2, width: 0.1, height: 0.02 },
+      { x: 0.1, y: 0.3, width: 0.08, height: 0.02 },
+    ]);
   });
 });

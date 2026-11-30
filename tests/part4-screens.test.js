@@ -379,12 +379,12 @@ describe('PART 4 화면 ④ 보내기 전 확인 (renderMaskingReview)', () => {
     const hint = () => again.querySelector('.mr-add-bar [role="status"]')?.textContent;
     expect(hint()).toBe('');
     vi.advanceTimersByTime(100);
-    expect(hint()).toBe('Hid "월세" in 2 places. In the PDF, each of those lines is covered.');
+    expect(hint()).toBe('Hid "월세" in 2 places. In the PDF, only that text is covered where we know its position; otherwise the whole line is covered.');
 
     // 이미 알린 뒤 한 번 더 그려지면 글이 처음부터 들어 있다 (바뀌지 않으니 화면 읽기 프로그램이 다시 읽지 않음)
     const third = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
     expect(third.querySelector('.mr-add-bar [role="status"]')?.textContent).toBe(
-      'Hid "월세" in 2 places. In the PDF, each of those lines is covered.',
+      'Hid "월세" in 2 places. In the PDF, only that text is covered where we know its position; otherwise the whole line is covered.',
     );
 
     // 목적을 바꿔 다시 그리면 안내는 없다 (더 가린 글자는 그대로)
@@ -423,12 +423,12 @@ describe('PART 4 화면 ④ 보내기 전 확인 (renderMaskingReview)', () => {
 
     vi.advanceTimersByTime(100);
     expect(firstHint?.textContent).toBe(''); // 화면에 없는 칸은 건너뜀
-    expect(secondHint?.textContent).toBe('Hid "월세" in 2 places. In the PDF, each of those lines is covered.');
+    expect(secondHint?.textContent).toBe('Hid "월세" in 2 places. In the PDF, only that text is covered where we know its position; otherwise the whole line is covered.');
 
     // 알린 뒤 또 그려지면 글이 처음부터 들어 있다 (다시 읽지 않음)
     const third = render(edits, MASKING_PURPOSE.FRAUD_CHECK, onChange).node;
     expect(third.querySelector('.mr-add-bar [role="status"]')?.textContent).toBe(
-      'Hid "월세" in 2 places. In the PDF, each of those lines is covered.',
+      'Hid "월세" in 2 places. In the PDF, only that text is covered where we know its position; otherwise the whole line is covered.',
     );
   });
 });

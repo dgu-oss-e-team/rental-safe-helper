@@ -17,6 +17,8 @@
 
 import { MASKING_ACTION, PII_TYPE } from '../../shared/document-model.js';
 import { isNonRemovable } from './user-edits.js';
+// 글자 조각 위치(spans)로 개인정보 부분만 덮는 상자 (PART 2 공개 함수, PR #252)
+import { maskBoxFor } from '../document-analysis/index.js';
 
 /** @typedef {import('../../shared/document-model.js').PiiFinding} PiiFinding */
 /** @typedef {import('../../shared/document-model.js').MaskingPlan} MaskingPlan */
@@ -24,7 +26,9 @@ import { isNonRemovable } from './user-edits.js';
 /** @typedef {{ personId: string, alias: string, roles: string[], findingIds: string[], status: string }} PersonGroup */
 /**
  * 미리보기의 한 줄 (block 하나)
- * @typedef {{ documentId: string, blockId: string, pageIndex: number, bbox: { x: number, y: number, width: number, height: number }, text?: string }} PreviewLine
+ * @typedef {{ documentId: string, blockId: string, pageIndex: number, bbox: { x: number, y: number, width: number, height: number }, text?: string,
+ *   block?: { text?: string, bbox?: any, spans?: any[] } }} PreviewLine
+ *   block: 원래 block (글자와 글자 조각 위치). 있으면 PDF에서 가린 글자 부분만 덮는다 (없으면 줄 전체)
  */
 
 /**
@@ -150,10 +154,42 @@ export function addSelection(edits, selection, lines = []) {
       blockId: t.blockId,
       value,
       pageIndex: t.pageIndex,
-      bbox: { ...t.bbox },
+      bbox: boxForValue(t, value),
     });
   }
   return { ok: true, edits: { remove, add } };
+}
+
+/**
+ * 마스킹 PDF에서 덮을 상자. 원래 block의 글자 조각 위치(spans)를 알면 그 글자 부분만 덮고,
+ * 모르면(사진 OCR, 위치가 글과 안 맞음, 값을 원래 글에서 못 찾음) 지금처럼 줄 전체를 덮는다 (덜 덮는 것보다 안전).
+ * 같은 줄에 값이 여러 번 나오면 모두 덮는 상자 하나로 합친다. (영록님 확인: "집합건물"만 가려도 옆 글자까지 덮였다)
+ * @param {PreviewLine} line
+ * @param {string} value
+ * @returns {{ x: number, y: number, width: number, height: number }}
+ */
+export function boxForValue(line, value) {
+  const whole = { ...line.bbox };
+  const block = line.block;
+  const text = typeof block?.text === 'string' ? block.text : '';
+  if (!block || !Array.isArray(block.spans) || block.spans.length === 0 || !value || !text.includes(value)) return whole;
+  /** @type {{ x: number, y: number, width: number, height: number }[]} */
+  const boxes = [];
+  for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + value.length)) {
+    const box = maskBoxFor({ ...block, bbox: line.bbox }, at, at + value.length, value);
+    // 하나라도 줄 전체로 돌아오면(위치를 확신할 수 없음) 줄 전체를 덮는다
+    if (box.x === whole.x && box.y === whole.y && box.width === whole.width && box.height === whole.height) return whole;
+    boxes.push(box);
+  }
+  if (boxes.length === 0) return whole;
+  const x1 = Math.min(...boxes.map((b) => b.x));
+  const y1 = Math.min(...boxes.map((b) => b.y));
+  const x2 = Math.max(...boxes.map((b) => b.x + b.width));
+  const y2 = Math.max(...boxes.map((b) => b.y + b.height));
+  // 합친 상자가 줄어들지 않게 크기는 올림한다 (maskBoxFor와 같은 기준)
+  /** @param {number} n */
+  const up = (n) => Math.ceil(n * 1e4 - 1e-9) / 1e4;
+  return { x: x1, y: y1, width: up(x2 - x1), height: up(y2 - y1) };
 }
 
 /**
@@ -172,13 +208,13 @@ export function removeAdd(edits, id) {
 
 /**
  * 같은 글자를 여러 줄에서 가렸을 때 버튼 바로 옆에 보여 줄 안내. 한 곳만 가렸으면 빈 문자열.
- * ("원"처럼 짧고 흔한 글자를 고르면 PDF에서 여러 줄이 통째로 덮이므로 바로 알려 준다)
+ * ("원"처럼 짧고 흔한 글자를 고르면 여러 곳이 가려지므로 바로 알려 준다. 글자 위치를 모르는 줄은 PDF에서 줄 전체가 덮인다)
  * @param {string} value  가린 글자
  * @param {number} places  가린 줄 수
  */
 export function hiddenPlacesNote(value, places) {
   if (places <= 1) return '';
-  return `Hid "${value}" in ${places} places. In the PDF, each of those lines is covered.`;
+  return `Hid "${value}" in ${places} places. In the PDF, only that text is covered where we know its position; otherwise the whole line is covered.`;
 }
 
 /**
