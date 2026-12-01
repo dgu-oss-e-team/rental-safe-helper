@@ -158,6 +158,35 @@ function purposeCard(state, act) {
   ]);
 }
 
+/**
+ * 등기부 받는 방법 + PDF 권장 안내
+ * OCR은 사진·스캔을 그림으로 읽어 틀릴 수 있고, 인터넷등기소에서 받은 PDF는 글자를 바로 읽어 더 정확하다.
+ * 안내만 하고 업로드를 막지 않는다. 발급 수수료 금액은 바뀔 수 있어 적지 않는다.
+ */
+function pdfGuide() {
+  const siteLink = el('a', { href: 'https://www.iros.go.kr', target: '_blank', rel: 'noopener noreferrer', id: 'registry-guide-link' }, ['iros.go.kr']);
+  return el('div', { class: 'pdf-guide' }, [
+    el('p', { class: 'pdf-tip', id: 'pdf-tip' }, [
+      el('strong', {}, ['PDF is more accurate than photos. ']),
+      'A PDF saved from the Registry Office website has real text, so we read it directly. Photos and scans are read as pictures, so some letters or numbers may be misread.',
+    ]),
+    el('details', { class: 'registry-guide', id: 'registry-guide' }, [
+      el('summary', {}, [
+        el('span', { class: 'photo-tips-lead' }, [icon(ICON.info), 'Need a property register?']),
+        ' ',
+        el('strong', {}, ['How to get one (등기부등본)']),
+      ]),
+      el('ol', {}, [
+        el('li', {}, ['Go to the Internet Registry Office (인터넷등기소): ', siteLink, '.']),
+        el('li', {}, ['Search by the address of the home you plan to rent.']),
+        el('li', {}, ['Choose “등기사항전부증명서” (Certificate of Registered Matters).']),
+        el('li', {}, ['View or issue it and save it as a PDF. A small fee applies; check the site for the current fee.']),
+      ]),
+      el('p', { class: 'hint' }, ['You can also ask the real estate agent or the landlord to send you a copy issued today.']),
+    ]),
+  ]);
+}
+
 function photoTipsBox() {
   // 촬영 팁은 기본으로 접는다 (#380). 사진으로 올리는 사람만 펼쳐 본다.
   return el('details', { class: 'photo-tips' }, [
@@ -500,6 +529,7 @@ export function uploadScreen(state, act) {
             ? 'Add the lease contract you are about to sign. PDF files and photos (JPG, PNG) both work. On a phone, you can take a photo of each page.'
             : 'Add the property register and the lease contract you received. PDF files and photos (JPG, PNG) both work. On a phone, you can take a photo of each page.',
       ]),
+      pdfGuide(),
       // 계약 조건 설명은 계약서가 주인공이라 계약서 칸을 먼저 둔다 (한 줄에 하나씩)
       el(
         'div',

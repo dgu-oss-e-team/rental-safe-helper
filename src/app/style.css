@@ -1563,6 +1563,65 @@ mark.restored.unconfirmed {
   margin: 0 0 6px;
 }
 
+/* 등기부 받는 방법 + PDF 권장 안내 */
+.pdf-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pdf-tip {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--brand-ring);
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.pdf-tip strong {
+  color: var(--ink);
+}
+
+.registry-guide {
+  font-size: 14px;
+  color: #46505c;
+}
+
+.registry-guide summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.registry-guide summary::-webkit-details-marker {
+  display: none;
+}
+
+.registry-guide summary strong {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.registry-guide[open] {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.registry-guide ol {
+  margin: 8px 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.registry-guide .hint {
+  margin: 0;
+}
+
 /* 시작 줄: 오른쪽에 큰 주 버튼, 그 왼쪽에 샘플 글자 버튼 */
 .start-actions {
   display: flex;
