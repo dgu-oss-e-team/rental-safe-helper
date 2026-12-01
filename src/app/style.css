@@ -2183,7 +2183,7 @@ button.text-button {
   padding: 8px 6px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
@@ -2238,7 +2238,6 @@ button.text-button {
 }
 
 .review-screen .mr-show-note {
-  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -2448,13 +2447,12 @@ button.text-button {
   font-size: 14px;
 }
 
-.review-screen .mr-table th,
 .review-screen .mr-result,
 .review-screen .mr-locked {
   font-size: 13px;
 }
 
-/* Show 옆 짧은 안내는 좁은 칸이라 한 단계 작게 (위 .mr-note 규칙보다 뒤에 둔다) */
+/* Show 옆 짧은 안내는 좁은 칸이라 한 단계 작게. 크기는 여기 한 곳에서만 정한다 (위 .mr-note 규칙보다 뒤에 둔다, #421 정연님 리뷰) */
 .review-screen .mr-note.mr-show-note {
   font-size: 13px;
 }
