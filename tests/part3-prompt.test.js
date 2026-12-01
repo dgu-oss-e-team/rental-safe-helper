@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { buildPrompt, getRecommendedQuestions, assessRisks } from '../src/features/risk-check/index.js';
-import { replaceUnlistedAliases, ANSWER_RULES } from '../src/features/risk-check/prompt-builder.js';
+import { replaceUnlistedAliases, ANSWER_RULES, ANSWER_LANGUAGE_LINE } from '../src/features/risk-check/prompt-builder.js';
 import { mockExtractedFields, mockPersonGroups } from '../src/shared/mock-data.js';
 import { RISK_STATUS, MASKING_PURPOSE } from '../src/shared/document-model.js';
 
@@ -242,7 +242,7 @@ describe('PART 3 프롬프트 답변 규칙 (#274)', () => {
   it('규칙은 서류 내용보다 앞에 있고, 프롬프트는 여전히 영어 답변 요청으로 끝난다', () => {
     const text = prompt({ results: [], legend: {} }).data;
     expect(text.indexOf('## Answer rules')).toBeLessThan(text.indexOf('## Documents (masked)'));
-    expect(text.trim().endsWith('Please answer in English.')).toBe(true);
+    expect(text.trim().endsWith(ANSWER_LANGUAGE_LINE)).toBe(true);
   });
 
   it('가명(role name)은 같은 사람이라는 뜻을 남기고, "알 수 없다고 답하라"고 하지 않는다', () => {
@@ -283,5 +283,15 @@ describe('동명이인 안내는 프롬프트에 들어가지 않는다 (#378)',
     const r = assessRisks(null, []);
     expect(r.ok).toBe(false);
     expect(r.error.message).not.toMatch(/김철수|800101|750315/);
+  });
+});
+
+describe('PART 3 프롬프트: 답변 언어 안내', () => {
+  it('세 가지 목적 모두 마지막 줄에 언어 안내가 정확히 한 번 들어간다', () => {
+    for (const purpose of [FRAUD_CHECK, CLAUSE_EXPLANATION, CONTRACT_EXPLANATION]) {
+      const text = prompt({ results: [], legend: {}, purpose }).data;
+      expect(text.trim().endsWith(ANSWER_LANGUAGE_LINE)).toBe(true);
+      expect(text.split('another language').length - 1).toBe(1);
+    }
   });
 });

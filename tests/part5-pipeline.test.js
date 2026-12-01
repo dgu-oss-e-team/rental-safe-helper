@@ -13,7 +13,7 @@ describe('PART 5 전체 파이프라인 (Mock 연결)', () => {
     const r = await runPipeline({ files: sampleFiles(), purpose: MASKING_PURPOSE.FRAUD_CHECK });
     expect(r.ok).toBe(true);
     expect(r.data.documents).toHaveLength(2);
-    expect(r.data.prompt).toContain('Please answer in English.');
+    expect(r.data.prompt).toContain('please answer in English.');
   });
 
   it('프롬프트에 원본 개인정보가 들어가지 않는다', async () => {

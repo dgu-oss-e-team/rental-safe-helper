@@ -60,6 +60,10 @@ export const REGISTRY_SUMMARY_RULE =
 export const REGISTRY_NOT_PROVIDED_LINE =
   'Registry: not provided (summary unavailable). Do not make any statement about registry-based safety; tell the user to check the original registry.';
 
+/** 맨 마지막 줄: 기본은 영어, 사용자가 다른 언어로 물으면 그 언어로 답하게 한다 */
+export const ANSWER_LANGUAGE_LINE =
+  'If I wrote in another language outside this prompt (for example, a short sentence before or after it), answer in that language, not English. If I wrote nothing else, please answer in English.';
+
 /** "[Landlord_B]" 같은 역할 가명 */
 const ALIAS_PATTERN = /\[([A-Za-z]+)_[A-Z]\]/g;
 
@@ -144,7 +148,7 @@ export function buildPrompt({ purpose, riskResults, maskedText, legend, monthlyR
 
   lines.push('## Questions');
   for (const q of questions) lines.push(`- ${q}`);
-  lines.push('', 'Please answer in English.');
+  lines.push('', ANSWER_LANGUAGE_LINE);
 
   return ok(lines.join('\n'));
 }

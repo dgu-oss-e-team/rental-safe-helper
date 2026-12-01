@@ -22,7 +22,7 @@ describe('PART 3 위험 점검과 프롬프트', () => {
     });
     expect(r.ok).toBe(true);
     expect(r.data).toContain('[Landlord_B] = landlord on the contract');
-    expect(r.data.trim().endsWith('Please answer in English.')).toBe(true);
+    expect(r.data.trim().endsWith('please answer in English.')).toBe(true);
   });
 
   it('마스킹 텍스트가 없으면 프롬프트를 만들지 않는다', () => {
