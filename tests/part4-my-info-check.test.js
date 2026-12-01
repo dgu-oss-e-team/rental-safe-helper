@@ -118,6 +118,10 @@ describe('PART 4 내 정보 확인: ④ 확인 화면', () => {
     expect(section?.closest('details')).toBeNull();
     expect(node.querySelector('.mr-table')?.compareDocumentPosition(/** @type {Node} */ (section)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(node.querySelector('#mr-my-info')?.getAttribute('autocomplete')).toBe('off');
+    // 아이폰 자동 고침·자동 대문자가 입력한 이름을 바꾸지 않게
+    expect(node.querySelector('#mr-my-info')?.getAttribute('autocorrect')).toBe('off');
+    expect(node.querySelector('#mr-my-info')?.getAttribute('autocapitalize')).toBe('off');
+    expect(node.querySelector('#mr-my-info')?.getAttribute('spellcheck')).toBe('false');
   });
 
   it('남아 있는 값을 찾으면 Hide selected text와 같은 방법으로 가리고, 입력한 값은 칸에서 지운다', () => {
