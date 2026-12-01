@@ -1566,5 +1566,124 @@ export function findPersonalInfoRanges(lines) {
     }
   }
 
-  return ranges;
+  // 법무부 주택임대차표준계약서 서명란: 칸 이름을 세로로 한 글자씩 써서("임 / 대 / 인") 위 규칙으로는 "대 리 인" 줄만 잡힌다
+  const vertical = findVerticalPartyRanges(lines, termLineSet, (line) => partyRowRegex.test(line) || looksLikeFieldValue.test(line));
+  if (vertical.length === 0) return ranges;
+  return mergeVerticalRanges(lines, termLineSet, ranges, vertical);
+}
+
+/** 세로로 쓴 칸 이름 (법무부 주택임대차표준계약서 서명란) */
+const VERTICAL_PARTY_WORDS = ['임대인', '임차인', '개업공인중개사'];
+/** 줄 맨 앞의 한 글자 낱말: "임 서명 또는", "대 주민등록번호 …", "인 날인", "개", "업 박가상" */
+const VERTICAL_CHAR_LINE = /^\s*([가-힣])(?=\s|$)/;
+/** 세로 글자 사이에 끼어도 되는 다른 줄 수 ("등 록 번 호 전화 …", "00321 0147" 같은 줄) */
+const MAX_VERTICAL_GAP = 3;
+/** 칸 범위를 넓힐 때 받는 줄: 서명 칸, 숫자 조각만 있는 줄 */
+const SIGN_CELL_LINE = /서\s*명\s*(?:및|또\s*는)\s*날\s*인/;
+const NUMBER_PIECES_LINE = /^\s*(?:[가-힣]\s+)?[\d\s-]+$/;
+/** 세로 칸 묶음 사이를 이을 때 끼어도 되는 줄 수 (임차인 칸 아래의 중개사 사무소 주소 줄 등) */
+const MAX_VERTICAL_JOIN_GAP = 3;
+
+/**
+ * 인적사항 칸을 끝내는 줄인지 (findPersonalInfoRanges와 같은 기준)
+ * @param {string[]} lines
+ * @param {Set<number>} termLineSet
+ * @param {number} j
+ */
+function isPersonalInfoStop(lines, termLineSet, j) {
+  const cur = lines[j];
+  return (
+    termLineSet.has(j) ||
+    PERSONAL_INFO_NEXT_SECTION.test(cur) ||
+    SENTENCE_LINE_END.test(cur) ||
+    isSpecialTermsHeading(cur) ||
+    CONTRACT_PREAMBLE.test(cur)
+  );
+}
+
+/**
+ * 줄 맨 앞 한 글자가 위에서 아래로 "임대인"·"임차인"·"개업공인중개사"를 이루는 칸을 찾아, 그 칸 줄과 위아래 칸 줄의 범위를 돌려준다.
+ * (법무부 주택임대차표준계약서 서명란을 PDF로 읽은 모양, #410 정연님 확인)
+ *   "주 소 …" / "임 서명 또는" / "대 주민등록번호 … 성 명 김가짜" / "인 날인" / "대 리 인 주 소 …"
+ * 글자 사이에는 다른 줄이 MAX_VERTICAL_GAP줄까지 끼어도 된다 ("등 록 번 호 전화 …").
+ * 위로는 칸 줄(isPartyLine)을, 아래로는 칸 줄·서명 칸·숫자 조각 줄을 이어서 넓힌다.
+ * @param {string[]} lines
+ * @param {Set<number>} termLineSet
+ * @param {(line: string) => boolean} isPartyLine
+ * @returns {Array<{ startLine: number, endLine: number }>}
+ */
+function findVerticalPartyRanges(lines, termLineSet, isPartyLine) {
+  /** @type {Array<{ startLine: number, endLine: number }>} */
+  const found = [];
+  /** @param {number} from @param {string} ch 다음 글자로 시작하는 줄 (없으면 -1) */
+  const nextCharLine = (from, ch) => {
+    for (let j = from + 1; j <= from + 1 + MAX_VERTICAL_GAP && j < lines.length; j += 1) {
+      if (termLineSet.has(j)) return -1;
+      if (VERTICAL_CHAR_LINE.exec(lines[j])?.[1] === ch) return j;
+    }
+    return -1;
+  };
+  for (let i = 0; i < lines.length; i += 1) {
+    if (termLineSet.has(i)) continue;
+    const first = VERTICAL_CHAR_LINE.exec(lines[i])?.[1];
+    if (!first) continue;
+    for (const word of VERTICAL_PARTY_WORDS) {
+      if (word[0] !== first) continue;
+      let at = i;
+      for (const ch of word.slice(1)) {
+        at = nextCharLine(at, ch);
+        if (at < 0) break;
+      }
+      if (at < 0) continue;
+      let start = i;
+      while (start > 0 && !isPersonalInfoStop(lines, termLineSet, start - 1) && isPartyLine(lines[start - 1])) start -= 1;
+      let end = at;
+      for (let j = at + 1; j < lines.length && j - end <= 2; j += 1) {
+        const cur = lines[j];
+        if (isPersonalInfoStop(lines, termLineSet, j)) break;
+        if (!cur.trim()) continue;
+        if (isPartyLine(cur) || SIGN_CELL_LINE.test(cur) || NUMBER_PIECES_LINE.test(cur)) end = j;
+      }
+      found.push({ startLine: start, endLine: end });
+      i = at;
+      break;
+    }
+  }
+  return found;
+}
+
+/**
+ * 원래 범위와 세로 칸 범위를 합친다. 겹치거나 붙은 범위는 하나로 잇고,
+ * 세로 칸 범위끼리(또는 세로 칸과 원래 범위)는 사이가 MAX_VERTICAL_JOIN_GAP줄 이하이고 그 사이에 끝내는 줄이 없으면 잇는다.
+ * 원래 범위끼리는 지금처럼 따로 둔다 (다른 서식 결과를 바꾸지 않는다).
+ * @param {string[]} lines
+ * @param {Set<number>} termLineSet
+ * @param {Array<{ startLine: number, endLine: number }>} ranges
+ * @param {Array<{ startLine: number, endLine: number }>} vertical
+ */
+function mergeVerticalRanges(lines, termLineSet, ranges, vertical) {
+  const all = [...ranges.map((r) => ({ ...r, v: false })), ...vertical.map((r) => ({ ...r, v: true }))].sort(
+    (a, b) => a.startLine - b.startLine || a.endLine - b.endLine,
+  );
+  /** @type {Array<{ startLine: number, endLine: number, v: boolean }>} */
+  const merged = [];
+  for (const r of all) {
+    const last = merged[merged.length - 1];
+    if (last) {
+      // 겹치면 늘 잇는다. 바로 붙은 것과 몇 줄 떨어진 것은 세로 칸 범위가 낄 때만 잇는다.
+      const touching = r.startLine <= last.endLine || (r.startLine === last.endLine + 1 && (last.v || r.v));
+      const gap = r.startLine - last.endLine - 1;
+      const joinable =
+        (last.v || r.v) &&
+        gap <= MAX_VERTICAL_JOIN_GAP &&
+        !Array.from({ length: Math.max(0, gap) }, (_, k) => last.endLine + 1 + k).some((j) => isPersonalInfoStop(lines, termLineSet, j));
+      if (touching || joinable) {
+        last.endLine = Math.max(last.endLine, r.endLine);
+        last.v = last.v || r.v;
+        continue;
+      }
+    }
+    merged.push({ ...r });
+  }
+  return merged.map(({ startLine, endLine }) => ({ startLine, endLine }));
 }

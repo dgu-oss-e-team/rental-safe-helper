@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { analyzeReadDocuments, prepareForAi } from '../src/app/pipeline.js';
 import { verticalRoleOf, isAgentRow, findSignatureCellNames, findPeople } from '../src/features/document-analysis/name-detector.js';
 import { findDanglingNumberHeads, findDanglingNumberTails } from '../src/features/document-analysis/pii-patterns.js';
-import { findSpecialTerms } from '../src/features/document-analysis/field-extractor.js';
+import { findSpecialTerms, findPersonalInfoRanges } from '../src/features/document-analysis/field-extractor.js';
 import { MASKING_PURPOSE, PII_TYPE, SOURCE_TYPE } from '../src/shared/document-model.js';
 
 /** @param {string[]} lines */
@@ -45,9 +45,11 @@ const SIGNATURE_TABLE = [
   '대 리 인 주 소 주민등록번호 성 명',
   '서울특별시 중구 가상로 12, 1층',
   '사무소소재지 사무소소재지',
+  '(가상동)',
   '개 사무소명칭 가상공인중개사사무소 사무소명칭',
   '업 박가상',
   '공 대 표 서명 및 날인 대 표 서명 및 날인',
+  '인',
   '중 11140-2019- 02-2265-',
   '개',
   '등 록 번 호 전화 등 록 번 호 전화',
@@ -157,6 +159,42 @@ describe('PART 2 특약: 글자마다 띄어 읽힌 "본 계 약 을 증 명"에
       '대 주민등록번호 750101-1****** 성 명 김가짜',
     ]);
     expect(terms).toEqual(['1. 임차인은 반려동물을 기르지 않는다.']);
+  });
+});
+
+// #410 머지 후 정연님 확인: 세로 칸 이름 줄이 인적사항 범위에 안 잡혀서 "대 리 인" 줄만 요약으로 바뀌고
+// 임대인·임차인·중개사 칸은 가린 원문으로 갔다 (개인정보는 다 가려졌지만 요약이 안 됨)
+describe('PART 2 인적사항 범위: 세로 칸 이름 서명란', () => {
+  it('서명란 전체(임대인 주소 줄 ~ 소속공인중개사 줄)가 한 범위다', () => {
+    const lines = LEASE;
+    const from = lines.indexOf('주 소 경기도 가상시 가상구 가상로 88, 503호(가상동)');
+    const to = lines.indexOf('소속공인중개사 서명 및 날인 소속공인중개사 서명 및 날인');
+    const ranges = findPersonalInfoRanges(lines);
+    expect(ranges).toContainEqual({ startLine: from, endLine: to });
+  });
+
+  it('특약·본문·"본 계약을 증명" 줄은 범위에 넣지 않는다', () => {
+    const ranges = findPersonalInfoRanges(LEASE);
+    const inRange = (/** @type {number} */ i) => ranges.some((r) => r.startLine <= i && i <= r.endLine);
+    for (const text of ['1. 임차인은 반려동물을 기르지 않는다.', SIGNATURE_TABLE[0], SIGNATURE_TABLE[1], '별지1)']) {
+      expect(inRange(LEASE.indexOf(text)), text).toBe(false);
+    }
+  });
+
+  it('세로 글자가 이어지지 않으면(한 글자 줄이 우연히 있을 뿐) 범위가 아니다', () => {
+    expect(findPersonalInfoRanges(['임 대충 적은 메모', '다른 줄', '인 날인'])).toEqual([]);
+  });
+
+  it('사기 위험 확인: 계약서 인적사항 칸이 요약으로 바뀌고 서명란 원문은 가지 않는다', () => {
+    const r = analyzeReadDocuments({ files: [], documents: [doc(LEASE)] });
+    if (!r.ok) throw new Error('분석 실패');
+    const p = prepareForAi(r.data, MASKING_PURPOSE.FRAUD_CHECK);
+    if (!p.ok) throw new Error('보내기 전 검사에서 멈춤');
+    expect(p.data.sending.map((s) => s.mode)).toContain('PARTY_SUMMARY');
+    const text = Object.values(p.data.sentText).join('\n');
+    expect(text).not.toContain('주민등록번호');
+    expect(text).not.toContain('서명 및 날인');
+    expect(text).toContain('Landlord:');
   });
 });
 
