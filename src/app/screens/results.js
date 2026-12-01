@@ -6,6 +6,7 @@ import { slots, DOCUMENT_TEXT } from '../slots.js';
 import { DOCUMENT_TYPE, MASKING_PURPOSE, RISK_STATUS } from '../../shared/document-model.js';
 import { PURPOSES, purposeInfo, sendsTextOf } from '../purposes.js';
 import { currentAnalysis } from '../app-state.js';
+import { hasPhotoDocuments } from '../text-review.js';
 import { buildPersonQuestions } from '../../features/masking/index.js';
 import { visiblePersonQuestions, countPersonQuestions } from '../person-questions.js';
 import { uploadSlotNotices, uploadPartNotices } from '../upload-check.js';
@@ -326,6 +327,15 @@ export function resultsScreen(state, act) {
         : null,
       slotNotices.length > 0
         ? el('div', { class: 'warning upload-slot-notice', id: 'upload-slot-notice' }, slotNotices.map((t) => el('p', {}, [t])))
+        : null,
+      // 사진·스캔 서류는 글자 확인 없이 바로 결과로 온다. 한국어를 읽는 사람만 원하면 고칠 수 있게 버튼으로 남긴다
+      hasPhotoDocuments(analysis)
+        ? el('div', { class: 'photo-text-note', id: 'photo-text-note' }, [
+            el('p', { class: 'hint' }, [
+              'Some documents were read from photos or scans, so some checks may show "Could not check". A PDF gives more accurate results.',
+            ]),
+            button('Check the text we read (optional)', () => act.reviewText(), { id: 'review-text', variant: 'secondary' }),
+          ])
         : null,
       backToUpload,
     ], 'documents-card');

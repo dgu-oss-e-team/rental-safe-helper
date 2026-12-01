@@ -166,7 +166,7 @@ function photoTipsBox() {
       ' ',
       el('strong', {}, ['Tips for taking a clear photo']),
     ]),
-    el('p', { class: 'photo-tips-note' }, ['With photos, some checks may show "Could not check".']),
+    el('p', { class: 'photo-tips-note' }, ['With photos, some checks may show "Could not check". A PDF gives more accurate results.']),
     el('ul', {}, [
       el('li', {}, ['Place the paper flat without folds or creases.']),
       el('li', {}, ['Shoot straight-on from the front so the page is not tilted.']),
