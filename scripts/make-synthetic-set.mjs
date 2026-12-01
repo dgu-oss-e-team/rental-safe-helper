@@ -89,9 +89,24 @@ function birth({ minYear = 1955, maxYear = 2004, foreign = false } = {}) {
   const g = y >= 2000 ? (foreign ? (male ? 7 : 8) : male ? 3 : 4) : foreign ? (male ? 5 : 6) : male ? 1 : 2;
   return { ymd: `${pad(y % 100, 2)}${pad(m, 2)}${pad(d, 2)}`, g };
 }
-const fullId = (b) => `${b.ymd}-${b.g}${digits(6)}`;
-const mobile = () => `010-${int(2, 9)}${digits(3)}-${digits(4)}`;
-const officePhone = () => `02-${int(2, 9)}${digits(2)}${chance(0.5) ? digits(1) : ''}-${digits(4)}`;
+// 실제로 존재할 수 없는 번호만 만든다 (#430 리뷰: 공개 저장소의 정답표에 실제 번호가 우연히 들어가지 않게)
+// - 주민·외국인등록번호: 마지막 검증 숫자를 일부러 틀리게 한다 (생년 1955~2006, 탐지기는 검증 숫자를 보지 않는다)
+// - 전화: 가운데 자리를 0으로 시작한다 (010-0xxx-xxxx, 02-0xx-xxxx는 쓰지 않는 번호)
+// 무작위 값을 뽑는 횟수는 그대로 둔다 → 같은 시드면 쌍마다 상황·이름·주소는 v1과 같다
+const ID_WEIGHTS = [2, 3, 4, 5, 6, 7, 8, 9, 2, 3, 4, 5];
+function invalidCheckDigit(first12) {
+  const sum = [...first12].reduce((s, d, i) => s + Number(d) * ID_WEIGHTS[i], 0);
+  const valid = new Set([(11 - (sum % 11)) % 10, (13 - (sum % 11)) % 10]); // 내국인, 외국인 공식
+  let d = Number(first12.at(-1));
+  while (valid.has(d)) d = (d + 1) % 10;
+  return d;
+}
+const fullId = (b) => {
+  const head = `${b.ymd}${b.g}${digits(6).slice(0, 5)}`;
+  return `${b.ymd}-${head.slice(6)}${invalidCheckDigit(head)}`;
+};
+const mobile = () => `010-${(int(2, 9), 0)}${digits(3)}-${digits(4)}`;
+const officePhone = () => `02-${(int(2, 9), 0)}${digits(2)}${chance(0.5) ? digits(1) : ''}-${digits(4)}`;
 const BANKS = [
   ['카카오뱅크', () => `3333-${digits(2)}-${digits(7)}`],
   ['신한은행', () => `110-${digits(3)}-${digits(6)}`],
