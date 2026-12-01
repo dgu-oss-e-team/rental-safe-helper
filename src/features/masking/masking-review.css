@@ -149,6 +149,38 @@
 .mr-korean > summary {
   cursor: pointer;
   font-weight: 600;
+  /* 펼치기 표시(세모)는 왼쪽 기본 표시 대신 칸 오른쪽 끝에 둔다 (② 결과 화면 접는 칸과 같은 모양) */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+}
+
+.mr-korean > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mr-korean > summary::after {
+  content: '';
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border-right: 2px solid var(--muted, #59636d);
+  border-bottom: 2px solid var(--muted, #59636d);
+  transform: translateY(-3px) rotate(45deg);
+  transition: transform 200ms ease-out;
+}
+
+.mr-korean[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-korean > summary::after {
+    transition: none;
+  }
 }
 
 .mr-korean[open] {
