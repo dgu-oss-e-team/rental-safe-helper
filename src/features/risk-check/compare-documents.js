@@ -9,6 +9,7 @@
  * 규칙
  *  - 값이 null이거나 비어 있으면 UNVERIFIABLE (읽지 못한 것을 "문제없음"으로 판단하지 않는다)
  *  - 같은 사람인지는 이름을 직접 비교하지 않고 PART 4의 personGroups 결과를 쓴다
+ *  - 임대인 이름을 읽지 못했으면 예금주를 등기부 소유자와 직접 비교한다 (다르면 CHECK, 같아도 UNVERIFIABLE) (#407)
  *  - personGroups에서 판정이 AMBIGUOUS인 사람이 있으면 UNVERIFIABLE
  *  - 공동 소유(소유자 2명 이상)인데 일부만 임대인으로 서명했으면 CHECK (나머지 소유자의 동의 필요) 
  *  - 문구에는 실제 이름 대신 역할 가명(alias)만 쓴다
@@ -59,7 +60,8 @@ function describePeople(people) {
 
 /**
  * 화면용 생년월일: 800101 → 1980-01-01, 19800101 → 1980-01-01 (#382 사용성 점검: 외국인은 YYMMDD를 날짜로 알아보기 어렵다)
- * 6자리는 연도 앞 두 자리를 추정한다 (올해 끝 두 자리보다 크면 1900년대). 날짜 모양이 아니면 받은 그대로 둔다.
+ * 6자리는 연도 앞 두 자리를 추정한다 (올해 끝 두 자리보다 크면 1900년대).
+ * 자리 수(6·8자리)나 월(01~12)·일(01~31) 범위가 맞지 않으면 받은 그대로 둔다. 2월 31일 같은 달력 검사는 하지 않는다.
  * 비교에는 쓰지 않는다 (비교는 원래 값으로).
  * @param {string} raw
  * @returns {string}
@@ -313,6 +315,46 @@ export function compareOwnerAndLandlord(fields, personGroups) {
   return buildRiskResult('OWNER_MISMATCH', entityStatus, { variant: 'entity', values: displayValues });
 }
 
+/** 임대인 칸에 사람 이름이 하나라도 읽혔는지 */
+const hasNamedLandlord = (/** @type {any} */ landlords) => Array.isArray(landlords) && landlords.some((p) => isPersonName(p?.name));
+
+/** 예금주가 등기부 소유자와 다른 사람일 때의 상태. 임대인이 누군지 모르므로 STOP이 아니라 CHECK. (STOP으로 바꾸려면 risk-rules.yaml의 키도 같이 바꾼다) */
+const HOLDER_OWNER_MISMATCH_STATUS = RISK_STATUS.CHECK;
+
+/**
+ * 임대인 이름을 읽지 못했을 때 예금주를 등기부 소유자와 직접 비교한다. (#407)
+ *  - 둘 다 사람으로 확정되어 있고 서로 다른 사람이면 CHECK (owner_fallback)
+ *  - 같은 사람이면 UNVERIFIABLE (owner_fallback_same): 예금주 = 소유자는 알아도 예금주 = 임대인은 확인하지 못했다. NO_FLAG로 두지 않는다.
+ *  - 예금주나 소유자를 못 읽었거나, 사람 판정이 보류(AMBIGUOUS)이거나, OCR 이름이 불확실하면 null: 기존 비교(UNVERIFIABLE)로 간다.
+ * @param {any} fields
+ * @param {any[]} personGroups
+ */
+function compareHolderWithOwner(fields, personGroups) {
+  const ruleId = 'ACCOUNT_HOLDER_MISMATCH';
+  const holders = fields?.contract?.accountHolders;
+  const owners = fields?.registry?.owners;
+  const holderGroups = resolveGroups(holders, personGroups);
+  const ownerGroups = resolveGroups(owners, personGroups);
+  if (!holderGroups || !ownerGroups) return null;
+  if (hasUnreliableName([...holders, ...owners])) return null;
+
+  const aliases = { accountHolder: joinAliases(holderGroups), owner: joinAliases(ownerGroups) };
+  const values = { left: describePeople(holders), right: describePeople(owners) };
+  const ownerIds = new Set(ownerGroups.map((g) => g.personId));
+  const same = holderGroups.every((g) => ownerIds.has(g.personId));
+
+  const built = same
+    ? buildRiskResult(ruleId, RISK_STATUS.UNVERIFIABLE, { variant: 'owner_fallback_same', aliases, values })
+    : buildRiskResult(ruleId, HOLDER_OWNER_MISMATCH_STATUS, { variant: 'owner_fallback', aliases, values });
+  if (!built.ok) return built;
+
+  // 근거 칸의 오른쪽은 임대인이 아니라 등기부 소유자다.
+  const { evidence } = built.data;
+  const labeled = evidence ? ok({ ...built.data, evidence: { ...evidence, right: { ...evidence.right, label: 'Registry owner' } } }) : built;
+  const notice = same ? undefined : sameNameNotice(holders, owners);
+  return withNotice(labeled, notice === NAME_NOTICE.SAME_NAME_DIFFERENT_BIRTH ? notice : undefined);
+}
+
 /** 계약서 예금주 ↔ 계약서 임대인 */
 export function compareAccountHolderAndLandlord(fields, personGroups) {
   const holders = fields?.contract?.accountHolders;
@@ -324,6 +366,12 @@ export function compareAccountHolderAndLandlord(fields, personGroups) {
       variant: 'company_landlord',
       values: { left: describePeople(holders), right: describeParties(landlords, landlordCompanies) },
     });
+  }
+  // 임대인 이름을 읽지 못했으면 예금주를 등기부 소유자와 직접 비교한다.
+  // 법인 임대인, 회사 소유자, 신탁이 끼어 있으면 사람 비교가 맞지 않으므로 기존 비교로 간다.
+  if (!hasNamedLandlord(landlords) && !isCompanyLandlord(landlords, landlordCompanies) && !involvesCompanyOrUnreadOwner(fields)) {
+    const fallback = compareHolderWithOwner(fields, personGroups);
+    if (fallback) return fallback;
   }
   return comparePeople({
     ruleId: 'ACCOUNT_HOLDER_MISMATCH',

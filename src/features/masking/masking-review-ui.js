@@ -318,6 +318,8 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
   // 요약으로 보내거나 보내지 않는 곳의 항목: "Show"가 마스킹 PDF만 바꾼다고 알려 준다 (#359)
   const notSent = notSentAsWritten(analysis, prepared);
   const tableRows = rows.map((row) => {
+    // 항상 가리는 항목(🔒)은 Show가 없으니 안내도 없다
+    const note = row.locked ? null : showNote(row.findingIds, notSent);
     /** @type {HTMLElement} */
     let control;
     if (row.locked) {
@@ -331,6 +333,11 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
         onChange(setRowShown(edits, row, box.checked));
       });
       control = el('label', { class: 'mr-toggle', for: `mr-${row.key}` }, [box, 'Show']);
+      // 화면 낭독기가 짧은 안내("PDF only…")와 표 위 뜻 설명을 체크 칸과 같이 읽게 한다 (#417 정연님 리뷰)
+      if (note) {
+        note.id = `mr-show-note-${row.key}`;
+        box.setAttribute('aria-describedby', `${note.id} mr-show-help`);
+      }
     }
 
     // 같은 값이 여러 곳에 나오면 한 줄로 묶고 몇 곳인지 보여 준다 (review-model.js)
@@ -343,7 +350,7 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
       el('td', { class: 'mr-original', 'data-label': 'In your document' }, [row.values.join(' / ')]),
       el('td', { class: 'mr-sees', 'data-label': 'What the AI sees' }, [resultBadge(row)]),
       // 항상 가리는 항목(🔒)은 Show가 없으니 안내도 없다
-      el('td', { class: 'mr-ctl', 'data-label': 'Show to AI' }, [control, row.locked ? null : showNote(row.findingIds, notSent)]),
+      el('td', { class: 'mr-ctl', 'data-label': 'Show to AI' }, [control, note]),
     ]);
   });
 
