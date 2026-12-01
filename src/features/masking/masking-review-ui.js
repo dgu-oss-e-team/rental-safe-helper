@@ -443,6 +443,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
       id: 'mr-my-info',
       autocomplete: 'off',
       spellcheck: 'false',
+      // 아이폰 자동 고침·자동 대문자로 입력한 이름이 바뀌지 않게
+      autocorrect: 'off',
+      autocapitalize: 'off',
       'aria-describedby': 'mr-my-info-hint',
     })
   );
