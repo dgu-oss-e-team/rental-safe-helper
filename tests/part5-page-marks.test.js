@@ -54,7 +54,7 @@ describe('withPageMarks', () => {
 
 describe('prepareForAi 프롬프트의 쪽 표시 (가짜 샘플 PDF)', () => {
   const samplePdf = (name) =>
-    new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
+    new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
 
   it('프롬프트에는 쪽 표시가 있고, 화면·PDF용 maskedText에는 없다', async () => {
     const a = await analyzeDocuments({ files: [samplePdf('sample-registry'), samplePdf('sample-lease')] });

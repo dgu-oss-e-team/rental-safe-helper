@@ -17,7 +17,7 @@ vi.mock('../src/features/masking/index.js', async (importOriginal) => {
 });
 
 const samplePdf = (name) =>
-  new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
+  new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
 
 describe('PART 5 요약 글의 보내기 전 검사 (#360)', () => {
   it('요약에 번호가 남으면 멈추고, "이 줄 가리기" 줄 정보는 붙이지 않는다', async () => {

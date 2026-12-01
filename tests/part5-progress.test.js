@@ -6,7 +6,7 @@ import { slotToSource } from '../src/app/photo-pages.js';
 import { readingText, preparingText } from '../src/app/progress-text.js';
 
 const samplePdf = (name) =>
-  new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
+  new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
 const photo = (name) => new File([new Uint8Array([1])], name, { type: 'image/jpeg' });
 
 describe('진행 문구', () => {
