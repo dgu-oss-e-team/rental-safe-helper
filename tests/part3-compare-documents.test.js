@@ -144,8 +144,8 @@ describe('PART 3 소유자 ↔ 임대인 비교 (OWNER_MISMATCH)', () => {
 
   it('근거 칸(evidence)은 화면용 실제 값, 값이 없으면 —', () => {
     const r = compareOwnerAndLandlord(fields(), groups());
-    expect(r.data.evidence.left).toEqual({ label: 'Registry owner', value: '김철수 (birth 800101)' });
-    expect(r.data.evidence.right.value).toBe('김철수 (birth 750315)');
+    expect(r.data.evidence.left).toEqual({ label: 'Registry owner', value: '김철수 (born 1980-01-01)' });
+    expect(r.data.evidence.right.value).toBe('김철수 (born 1975-03-15)');
 
     const f = fields();
     f.registry.owners = null;
@@ -1066,5 +1066,17 @@ describe('PART 3 동명이인 안내 (notice, #378)', () => {
   it('같은 사람으로 확정되면(NO_FLAG) notice가 없다', () => {
     const r = compareOwnerAndLandlord(fields(), mergeOwnerAndLandlord(groups()));
     expect(r.data.notice).toBeUndefined();
+  });
+});
+
+import { formatBirthDate } from '../src/features/risk-check/compare-documents.js';
+
+describe('formatBirthDate(): 화면용 생년월일 (#382 사용성 점검)', () => {
+  it('6자리·8자리를 YYYY-MM-DD로, 날짜가 아니면 그대로', () => {
+    expect(formatBirthDate('800101')).toBe('1980-01-01');
+    expect(formatBirthDate('19800101')).toBe('1980-01-01');
+    expect(formatBirthDate('050315')).toBe('2005-03-15');
+    expect(formatBirthDate('801301')).toBe('801301');
+    expect(formatBirthDate('12345')).toBe('12345');
   });
 });

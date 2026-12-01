@@ -241,16 +241,26 @@ function showNote(findingIds, notSent) {
   const kinds = findingIds.map((id) => notSent.get(id));
   const count = kinds.filter(Boolean).length;
   if (count === 0) return null;
-  if (count < findingIds.length) {
-    return el('span', { class: 'mr-note mr-show-note' }, [
-      'In some places this is not sent to the AI as written (only a summary, or not at all). There, ticking Show only changes the masked PDF.',
-    ]);
-  }
-  const text = kinds.every((k) => k === 'OMIT')
-    ? 'This document is not sent to the AI for this purpose, so ticking Show only changes the masked PDF.'
-    : 'This part is sent to the AI as a summary with role names only, so ticking Show only changes the masked PDF.';
+  // 줄마다는 짧게 쓰고, 긴 설명은 표 위에 한 번만 둔다 (SHOW_NOTE_HELP). 같은 문장이 줄마다 반복돼 표를 읽기 어려웠다 (#382 사용성 점검)
+  const text =
+    count < findingIds.length
+      ? SHOW_NOTE.PARTLY
+      : kinds.every((k) => k === 'OMIT')
+        ? SHOW_NOTE.NOT_SENT
+        : SHOW_NOTE.SUMMARY;
   return el('span', { class: 'mr-note mr-show-note' }, [text]);
 }
+
+/** "Show" 옆 짧은 안내 (뜻은 표 위 SHOW_NOTE_HELP에서 한 번 설명한다) */
+export const SHOW_NOTE = Object.freeze({
+  SUMMARY: 'PDF only: sent to the AI as a summary',
+  NOT_SENT: 'PDF only: not sent to the AI',
+  PARTLY: 'PDF only in some places',
+});
+
+/** 표 위 한 번만 보이는 설명 */
+export const SHOW_NOTE_HELP =
+  '"PDF only" means this part is not sent to the AI as written: it goes only as a short summary with role names, or not at all for this purpose. Ticking Show then changes only the masked PDF.';
 
 /**
  * 서류의 block마다 가린 글을 만든다. (미리보기에서 어느 block을 골랐는지 알기 위해)
@@ -576,12 +586,14 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
 
   return el('div', { class: 'review mr' }, [
     el('p', { class: 'mr-count' }, [
-      `We hid or replaced ${rows.length - shownCount} of ${rows.length} item(s) of personal information.`,
-      shownCount > 0 ? ` ${shownCount} item(s) will be shown to the AI as written.` : '',
+      `We hid or replaced ${rows.length - shownCount} of ${rows.length} ${rows.length === 1 ? 'item' : 'items'} of personal information.`,
+      shownCount > 0 ? ` ${shownCount} ${shownCount === 1 ? 'item' : 'items'} will be shown to the AI as written.` : '',
     ]),
+    // 한국어를 몰라도 할 수 있는 일로 안내한다 ("이름을 직접 확인하라"는 한국어를 읽어야 했다, #382 사용성 점검)
     ambiguous.length > 0
       ? el('p', { class: 'warning' }, [
-          `We could not confirm who ${ambiguous.map((g) => g.alias).join(', ')} is, so they are treated as separate people. Check their names yourself.`,
+          `We could not confirm who ${ambiguous.map((g) => g.alias).join(', ')} is, so they are treated as separate people. ` +
+            'If you know, go back to the results and answer "Are these the same person?".',
         ])
       : null,
 
@@ -590,6 +602,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
       'Tick "Show" only if the AI really needs it. ID numbers, phone numbers and bank accounts are always hidden. ',
       'All names of the same person, and all lines of one address, are shown or hidden together.',
     ]),
+    tableRows.some((tr) => tr.querySelector('.mr-show-note'))
+      ? el('p', { class: 'mr-note mr-show-help', id: 'mr-show-help' }, [SHOW_NOTE_HELP])
+      : null,
     rows.length === 0
       ? el('p', {}, ['No personal information was found.'])
       : el('table', { class: 'mr-table' }, [
