@@ -5,7 +5,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { uploadScreen } from '../src/app/screens/upload.js';
 import { initialState } from '../src/app/app-state.js';
 import { PURPOSES, missingDocNotices, purposeInfo } from '../src/app/purposes.js';
-import { MASKING_PURPOSE } from '../src/shared/document-model.js';
+import { MASKING_PURPOSE, DOCUMENT_TYPE } from '../src/shared/document-model.js';
 
 const fakeAct = () =>
   /** @type {any} */ ({ setFiles: vi.fn(), analyze: vi.fn(), analyzeSample: vi.fn(), goTo: vi.fn(), setPurpose: vi.fn() });
@@ -175,6 +175,35 @@ describe('PART 5 ① 필요한 서류가 없어도 막지 않는다 (#380)', () 
     const noLease = missingDocNotices(MASKING_PURPOSE.CONTRACT_EXPLANATION, { registry: pdf('r.pdf'), lease: null });
     expect(noLease).toHaveLength(1);
     expect(noLease[0]).toContain('lease contract');
+  });
+
+  it('빈 칸의 서류가 다른 칸에 들어간 것으로 보이면 "없다" 대신 "옮겨 달라"고 한다', () => {
+    const [moved] = missingDocNotices(MASKING_PURPOSE.FRAUD_CHECK, { registry: pdf('r.pdf'), lease: null }, { lease: true });
+    expect(moved).toBe('Your lease contract seems to be in the property register box. Please move it to the lease contract box.');
+    const [regMoved] = missingDocNotices(MASKING_PURPOSE.FRAUD_CHECK, { registry: null, lease: pdf('l.pdf') }, { registry: true });
+    expect(regMoved).toContain('property register seems to be in the lease contract box');
+  });
+
+  it('① 화면: 등기부 칸에 계약서만 넣으면 아래 안내도 "옮겨 달라"로 (칸 안 안내와 엇갈리지 않게)', () => {
+    const f = pdf('a.pdf');
+    const node = uploadScreen(
+      stateWith({ purpose: MASKING_PURPOSE.FRAUD_CHECK, files: { registry: f, lease: null }, uploadTypes: new Map([[f, DOCUMENT_TYPE.LEASE_CONTRACT]]) }),
+      fakeAct(),
+    );
+    const text = node.querySelector('#upload-missing')?.textContent ?? '';
+    expect(text).toContain('Please move it to the lease contract box');
+    expect(text).not.toContain('works best with');
+  });
+
+  it('① 화면: 종류를 아직 모르거나 맞는 서류면 지금처럼 "없으면 확인 안 됨" 안내', () => {
+    const f = pdf('a.pdf');
+    for (const t of [undefined, null, DOCUMENT_TYPE.REGISTRY]) {
+      const node = uploadScreen(
+        stateWith({ purpose: MASKING_PURPOSE.FRAUD_CHECK, files: { registry: f, lease: null }, uploadTypes: new Map([[f, t]]) }),
+        fakeAct(),
+      );
+      expect(node.querySelector('#upload-missing')?.textContent, String(t)).toContain('works best with the lease contract');
+    }
   });
 
   it('둘 다 있으면 안내가 없다', () => {

@@ -395,7 +395,11 @@ export function uploadScreen(state, act) {
   const viewer = imageViewer();
   const info = purposeInfo(state.purpose);
   // 고른 목적에 필요한 서류가 빠졌을 때의 안내 (#380). 막지 않고 알려 주기만 한다.
-  const missing = missingDocNotices(state.purpose, state.files);
+  // 빈 칸의 서류가 다른 칸에 들어간 것으로 보이면(#365 판별) 그렇게 알린다
+  const missing = missingDocNotices(state.purpose, state.files, {
+    registry: typesOf(lease).includes(DOCUMENT_TYPE.REGISTRY),
+    lease: typesOf(registry).includes(DOCUMENT_TYPE.LEASE_CONTRACT),
+  });
   // 계약 조건 설명(등기부 Recommended): 처음엔 계약서 칸만 보이고, 등기부는 "Add property register"를 눌러야 칸이 나온다.
   // 다른 목적과 확실히 달라 보이게 한다 (성연님 v2 의견). 이미 등기부를 넣었으면 칸을 그대로 보여 준다.
   const registryOptional = info.needs.registry === 'recommended';

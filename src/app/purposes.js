@@ -90,9 +90,10 @@ export function purposeInfo(purpose) {
  * 서류 내용·파일 이름은 넣지 않는다.
  * @param {string} purpose
  * @param {{ registry: unknown, lease: unknown }} files
+ * @param {{ registry?: boolean, lease?: boolean }} [misplaced]  그 칸의 서류가 다른 칸에 들어간 것으로 보이는지 (#365 판별)
  * @returns {string[]}
  */
-export function missingDocNotices(purpose, files) {
+export function missingDocNotices(purpose, files, misplaced = {}) {
   const has = { registry: Boolean(files.registry), lease: Boolean(files.lease) };
   if (!has.registry && !has.lease) return [];
   const info = purposeInfo(purpose);
@@ -102,9 +103,14 @@ export function missingDocNotices(purpose, files) {
     if (has[slot]) continue;
     const need = info.needs[slot];
     // Recommended(계약 조건 설명의 등기부)는 칸 자리의 "Also check for fraud warning signs?" 상자가 대신 알려 준다
-    if (need === 'required') {
-      out.push(`${info.title} works best with the ${DOC_NAME[slot]}. Without it, some checks will show "Could not check". You can add it now, or continue anyway.`);
+    if (need !== 'required') continue;
+    // 빠진 서류가 다른 칸에 들어간 것으로 보이면 "없다" 대신 "옮겨 달라"고 한다 (#365 칸 안내와 엇갈리지 않게)
+    if (misplaced[slot]) {
+      const other = slot === 'registry' ? 'lease' : 'registry';
+      out.push(`Your ${DOC_NAME[slot]} seems to be in the ${DOC_NAME[other]} box. Please move it to the ${DOC_NAME[slot]} box.`);
+      continue;
     }
+    out.push(`${info.title} works best with the ${DOC_NAME[slot]}. Without it, some checks will show "Could not check". You can add it now, or continue anyway.`);
   }
   return out;
 }
