@@ -1,0 +1,4 @@
+b9db5abe843cc0aee21d5c8eaaea86e69e80f3167af5056072ce8ce013ad6508   PLAN.md
+177d9aac6464088c62066ae8f2132adc54d35f4a5fbdfe78106baf4d15618819   RUBRIC.md
+저장 시각 (KST): 2026-12-02 03:24:22
+(LF 줄바꿈 기준 SHA-256. Windows에서 CRLF로 받으면 값이 다르게 나온다)

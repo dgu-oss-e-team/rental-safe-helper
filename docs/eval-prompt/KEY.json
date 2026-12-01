@@ -1,0 +1,110 @@
+[
+ {
+  "set": "S2",
+  "cond": "A",
+  "rep": 2,
+  "id": "R01"
+ },
+ {
+  "set": "S3",
+  "cond": "B",
+  "rep": 1,
+  "id": "R02"
+ },
+ {
+  "set": "S1",
+  "cond": "A",
+  "rep": 2,
+  "id": "R03"
+ },
+ {
+  "set": "S3",
+  "cond": "A",
+  "rep": 1,
+  "id": "R04"
+ },
+ {
+  "set": "S1",
+  "cond": "B",
+  "rep": 1,
+  "id": "R05"
+ },
+ {
+  "set": "S2",
+  "cond": "Aplus",
+  "rep": 1,
+  "id": "R06"
+ },
+ {
+  "set": "S2",
+  "cond": "B",
+  "rep": 1,
+  "id": "R07"
+ },
+ {
+  "set": "S3",
+  "cond": "Aplus",
+  "rep": 1,
+  "id": "R08"
+ },
+ {
+  "set": "S2",
+  "cond": "B",
+  "rep": 2,
+  "id": "R09"
+ },
+ {
+  "set": "S1",
+  "cond": "B",
+  "rep": 2,
+  "id": "R10"
+ },
+ {
+  "set": "S3",
+  "cond": "A",
+  "rep": 2,
+  "id": "R11"
+ },
+ {
+  "set": "S1",
+  "cond": "Aplus",
+  "rep": 1,
+  "id": "R12"
+ },
+ {
+  "set": "S3",
+  "cond": "B",
+  "rep": 2,
+  "id": "R13"
+ },
+ {
+  "set": "S2",
+  "cond": "Aplus",
+  "rep": 2,
+  "id": "R14"
+ },
+ {
+  "set": "S1",
+  "cond": "A",
+  "rep": 1,
+  "id": "R15"
+ },
+ {
+  "set": "S2",
+  "cond": "A",
+  "rep": 1,
+  "id": "R16"
+ },
+ {
+  "set": "S3",
+  "cond": "Aplus",
+  "rep": 2,
+  "id": "R17"
+ },
+ {
+  "set": "S1",
+  "cond": "Aplus",
+  "rep": 2,
+  "id": "R18"
+ }
+]
