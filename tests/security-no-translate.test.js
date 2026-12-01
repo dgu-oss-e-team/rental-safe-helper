@@ -70,6 +70,10 @@ describe('PART 4 ③ 확인 화면: 원본 글자 칸, 같은 사람 질문의 �
     const cells = [...node.querySelectorAll('td.mr-original')];
     expect(cells.length).toBeGreaterThan(0);
     for (const td of cells) expect(td.getAttribute('translate')).toBe('no');
+    // #412 정연님 리뷰: 가린 한국어 원문 상자 (아직 못 가린 원본이 남을 수 있고, "Hide selected text"로 고르는 곳)
+    const docs = [...node.querySelectorAll('.mr-doc')];
+    expect(docs.length).toBeGreaterThan(0);
+    for (const d of docs) expect(d.getAttribute('translate')).toBe('no');
   });
 
   it('"같은 사람인가요?"에 나오는 실제 이름은 번역에서 빼고, 글자는 그대로다', () => {

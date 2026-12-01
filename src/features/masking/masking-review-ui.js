@@ -367,7 +367,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
         sendNote(modeOf.get(doc.documentId)),
         el(
           'div',
-          { class: 'masked mr-doc' },
+          // 가린 한국어 원문: 아직 못 가린 원본 개인정보가 남아 있을 수 있는 곳이다. 페이지 번역을 켜면 원문이 번역 서버로 가고,
+          // 줄이 번역되면 "Hide selected text"로 고른 글자가 원래 글과 안 맞아 가릴 수 없다 → translate="no" (#412 정연님 리뷰)
+          { class: 'masked mr-doc', translate: 'no' },
           lines.map(({ block, pageIndex, text }) => {
             const lineId = `${doc.documentId}::${block.blockId}`;
             lineInfo.set(lineId, { doc, block, pageIndex });
