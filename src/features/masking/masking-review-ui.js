@@ -546,12 +546,19 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
     el('label', { for: 'mr-my-info' }, ['Your information']),
     el('div', { class: 'mr-my-row' }, [myInput, myButton]),
     el('div', { class: 'mr-my-result' }, [myStatus, myUndo]),
+    // 글자로 못 찾는 것(사진에서 OCR이 못 읽은 이름 등)은 페이지 그림에 직접 상자를 그려 덮는다: 두 단계 안전망
+    el('p', { class: 'mr-note mr-draw-tip', id: 'mr-draw-tip' }, [
+      'Still see something in the page images (for example, text we could not read in a photo)? ',
+      'In "How the masked PDF will look", open a page and drag over it to cover it.',
+    ]),
   ]);
 
   // 같은 글자로 가린 줄은 목록에서 한 줄로 묶는다 (Undo하면 전부 함께 되돌아감)
   /** @type {Map<string, any[]>} */
   const addsByValue = new Map();
   for (const a of edits?.add ?? []) {
+    // 직접 그린 상자는 아래 "Areas you covered"에 따로 보여 준다
+    if (a.boxId) continue;
     const list = addsByValue.get(a.value) ?? [];
     list.push(a);
     addsByValue.set(a.value, list);
@@ -574,6 +581,35 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
               const places = list.length > 1 ? `${list.length} places, ` : '';
               // 사용자가 가린 원본 글자: 페이지 번역에서 뺀다
               return el('li', {}, [el('span', { translate: 'no' }, [`"${value}" `, el('span', { class: 'mr-note' }, [`(${places}${docs})`])]), undo]);
+            }),
+          ),
+        ]);
+
+  // 페이지 그림에 직접 그린 상자 (한국어를 몰라도 쓰는 기능이라 접힌 칸 밖, 표 아래에 둔다)
+  /** @type {Map<string, any[]>} */
+  const addsByBox = new Map();
+  for (const a of edits?.add ?? []) {
+    if (!a.boxId) continue;
+    const list = addsByBox.get(a.boxId) ?? [];
+    list.push(a);
+    addsByBox.set(a.boxId, list);
+  }
+  const coveredList =
+    addsByBox.size === 0
+      ? null
+      : el('div', { class: 'mr-covered', id: 'mr-covered' }, [
+          el('h4', {}, [`Areas you covered (${addsByBox.size})`]),
+          el(
+            'ul',
+            { class: 'mr-added' },
+            [...addsByBox].map(([, list]) => {
+              const first = list[0];
+              const undo = el('button', { type: 'button', class: 'secondary mr-undo' }, ['Undo']);
+              undo.addEventListener('click', () => onChange(removeAdd(edits, first.id)));
+              const doc = DOC_SHORT[docType.get(first.documentId)] ?? 'Document';
+              const lines = list.filter((a) => a.wholeBlock).length;
+              const linesNote = lines > 0 ? ` · ${lines} ${lines === 1 ? 'line' : 'lines'} of text also hidden` : '';
+              return el('li', {}, [el('span', {}, [`${doc}, page ${first.pageIndex + 1}`, el('span', { class: 'mr-note' }, [linesNote])]), undo]);
             }),
           ),
         ]);
@@ -632,6 +668,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
 
     // 내 정보 확인: 표 바로 아래 (한국어를 몰라도 쓸 수 있어서 접힌 칸 밖)
     myInfoSection,
+
+    // 페이지 그림에 직접 그린 상자 목록 (③ "How the masked PDF will look"의 크게 보기 창에서 그린다)
+    coveredList,
 
     Object.keys(prepared.legend).length > 0
       ? el('div', {}, [

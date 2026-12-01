@@ -7,6 +7,7 @@ import { currentAnalysis } from '../app-state.js';
 import { errorHelp } from '../error-help.js';
 import { sendingNotes } from './done.js';
 import { purposeInfo } from '../purposes.js';
+import { addBoxEdits } from '../masking-edits.js';
 
 /**
  * 개인정보 표를 모두 펼친 분석 결과. 표를 고칠 때마다 화면을 다시 그려도 펼친 채로 두고,
@@ -61,10 +62,12 @@ function isPreviewReady(state) {
 /**
  * 마스킹 PDF 미리보기 (PDF와 같은 방법으로 그린 페이지 이미지)
  * 쪽 그림이 작아서, 누르면 크게 보기 창(viewer)에서 그 쪽을 크게 보여 준다. 이미 가린 그림이라 원본 글자는 없다.
+ * onDraw를 주면 크게 보기 창에서 아직 보이는 곳을 끌어서 덮을 수 있다 (OCR이 못 읽은 이름 등).
  * @param {ReturnType<typeof import('../app-state.js').initialState>} state
  * @param {ReturnType<typeof imageViewer>} viewer
+ * @param {(documentId: string, pageIndex: number, bbox: { x: number, y: number, width: number, height: number }) => void} [onDraw]
  */
-export function pdfPreview(state, viewer) {
+export function pdfPreview(state, viewer, onDraw) {
   if (!isPreviewReady(state)) {
     return el('p', { class: 'busy', role: 'status' }, [
       el('span', { class: 'spinner', 'aria-hidden': 'true' }),
@@ -89,7 +92,9 @@ export function pdfPreview(state, viewer) {
             { type: 'button', class: 'page-preview-button', 'aria-label': `View larger: ${text}`, 'aria-haspopup': 'dialog' },
             [el('img', { class: 'page-preview', src: pg.url, width: String(pg.width), height: String(pg.height), alt: '' })],
           );
-          open.addEventListener('click', () => viewer.open(pg.url, text));
+          open.addEventListener('click', () =>
+            viewer.open(pg.url, text, onDraw ? { onDraw: (bbox) => onDraw(doc.documentId, pg.pageIndex, bbox) } : {}),
+          );
           return open;
         }),
       ]);
@@ -144,6 +149,10 @@ export function reviewScreen(state, act) {
   changePurpose.setAttribute('aria-label', 'Change purpose on the results screen');
   // 쪽 그림 크게 보기 창. 표를 고치면 화면을 다시 그리므로 그때는 창도 닫힌다 (새로 그린 그림을 다시 누르면 됨)
   const viewer = imageViewer('page-viewer');
+  // 크게 보기 창에서 끌어서 그린 상자를 더한다. OCR이 못 읽어 안 가려진 이름 등도 덮고, 겹친 줄 글자는 프롬프트에서도 가린다
+  /** @type {(documentId: string, pageIndex: number, bbox: { x: number, y: number, width: number, height: number }) => void} */
+  const drawBox = (documentId, pageIndex, bbox) =>
+    act.setMaskingEdits(addBoxEdits(state.maskingEdits, { documentId, pageIndex, bbox }, analysis.documents));
 
   return el('div', { class: 'review-screen' }, [
     el('div', { class: 'page-head' }, [
@@ -181,9 +190,10 @@ export function reviewScreen(state, act) {
           'How the masked PDF will look',
           [
             el('p', { class: 'hint' }, [
-              'The PDF you download is made from these page images. Black boxes and role names replace the hidden parts. Tap a page to see it larger.',
+              'The PDF you download is made from these page images. Black boxes and role names replace the hidden parts. ' +
+                'Tap a page to see it larger. If you still see a name, number or address, drag over it there to cover it.',
             ]),
-            pdfPreview(state, viewer),
+            pdfPreview(state, viewer, drawBox),
           ],
           'preview-card',
         ),

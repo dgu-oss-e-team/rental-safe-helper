@@ -100,22 +100,99 @@ export function actions(buttons) {
  * @returns {{ node: HTMLDialogElement, open: (url: string, caption: string) => void }}
  */
 export function imageViewer(id = 'file-viewer') {
-  const img = /** @type {HTMLImageElement} */ (el('img', { class: 'viewer-image', alt: '' }));
+  const img = /** @type {HTMLImageElement} */ (el('img', { class: 'viewer-image', alt: '', draggable: 'false' }));
   const caption = el('p', { class: 'viewer-caption', id: `${id}-caption` }, []);
+  // 그리기 안내 (③ 가린 쪽 그림에서만 보인다)
+  const drawHint = el('p', { class: 'viewer-draw-hint', id: `${id}-draw-hint`, hidden: true }, [
+    'Still see a name, number or address? Drag over it to cover it with a black box.',
+  ]);
+  // 끌고 있는 동안 보이는 네모
+  const drawRect = el('div', { class: 'viewer-draw-rect', hidden: true, 'aria-hidden': 'true' }, []);
+  const stage = el('div', { class: 'viewer-stage' }, [img, drawRect]);
   const close = () => {
     if (typeof node.close === 'function' && node.open) node.close();
     else node.removeAttribute('open');
   };
   const closeButton = button('Close', () => close(), { id: `${id}-close`, variant: 'secondary' });
   const node = /** @type {HTMLDialogElement} */ (
-    el('dialog', { id, class: 'file-viewer', 'aria-labelledby': `${id}-caption` }, [caption, img, actions([closeButton])])
+    el('dialog', { id, class: 'file-viewer', 'aria-labelledby': `${id}-caption` }, [caption, drawHint, stage, actions([closeButton])])
   );
+
+  /** @type {((bbox: { x: number, y: number, width: number, height: number }) => void) | null} 그리기가 켜졌을 때 */
+  let onDraw = null;
+  /** @type {{ x: number, y: number } | null} 끌기 시작한 곳 (그림 기준 0~1) */
+  let start = null;
+  /** 화면 좌표 → 그림 기준 0~1 좌표 @param {{ clientX: number, clientY: number }} e */
+  const toImage = (e) => {
+    const r = img.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return null;
+    return {
+      x: Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)),
+    };
+  };
+  /** @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b */
+  const boxOf = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y) });
+  /** @param {{ x: number, y: number, width: number, height: number }} box */
+  const showRect = (box) => {
+    drawRect.hidden = false;
+    drawRect.style.left = `${box.x * 100}%`;
+    drawRect.style.top = `${box.y * 100}%`;
+    drawRect.style.width = `${box.width * 100}%`;
+    drawRect.style.height = `${box.height * 100}%`;
+  };
+  stage.addEventListener('pointerdown', (e) => {
+    if (!onDraw) return;
+    start = toImage(e);
+    if (!start) return;
+    e.preventDefault();
+    // 손가락이 그림 밖으로 나가도 끝까지 받는다 (지원하지 않는 환경이면 그냥 넘어간다)
+    try {
+      stage.setPointerCapture?.(e.pointerId);
+    } catch {
+      // 무시
+    }
+    showRect({ ...start, width: 0, height: 0 });
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!onDraw || !start) return;
+    const at = toImage(e);
+    if (at) showRect(boxOf(start, at));
+  });
+  stage.addEventListener('pointerup', (e) => {
+    if (!onDraw || !start) return;
+    const at = toImage(e);
+    const box = at ? boxOf(start, at) : null;
+    start = null;
+    drawRect.hidden = true;
+    // 점처럼 작은 네모(그냥 누른 것)는 무시한다
+    if (!box || box.width < 0.005 || box.height < 0.005) return;
+    const done = onDraw;
+    close();
+    done(box);
+  });
+  stage.addEventListener('pointercancel', () => {
+    start = null;
+    drawRect.hidden = true;
+  });
+
   return {
     node,
-    open(url, text) {
+    /**
+     * @param {string} url
+     * @param {string} text
+     * @param {{ onDraw?: (bbox: { x: number, y: number, width: number, height: number }) => void }} [options]
+     *   onDraw: 주면 그림 위에 끌어서 네모를 그릴 수 있다 (그림 기준 0~1 좌표로 돌려준다, 그리면 창을 닫는다)
+     */
+    open(url, text, options = {}) {
       img.src = url;
       img.alt = text;
       caption.textContent = text;
+      onDraw = options.onDraw ?? null;
+      drawHint.hidden = !onDraw;
+      stage.classList.toggle('viewer-stage-draw', Boolean(onDraw));
+      drawRect.hidden = true;
+      start = null;
       if (typeof node.showModal === 'function') node.showModal();
       else node.setAttribute('open', '');
       closeButton.focus();

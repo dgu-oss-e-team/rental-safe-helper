@@ -392,6 +392,9 @@ export function validateMaskedText(maskedText, findings, plan, edits, options) {
   /** @type {number[]} */
   const addAt = [];
   for (const a of validAdds(edits)) {
+    // 직접 그린 상자와 겹친 줄(wholeBlock)은 그 줄 전체를 가린 것이다. 같은 글자가 다른 줄에 있어도
+    // ("(서명 또는 인)"이 임대인·임차인 줄에 다 있음) 그 줄은 가리라고 한 곳이 아니라서 검사하지 않는다
+    if (a.wholeBlock === true) continue;
     checked += 1;
     for (const [x0, x1] of findSpans(all, [a.value])) {
       if (!allowedSpans.some(([x, y]) => x <= x0 && x1 <= y)) addAt.push(x0);
