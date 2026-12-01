@@ -60,7 +60,7 @@ describe('PART 4 더 가리기: 같은 글자가 여러 줄에 있을 때', () =
 
 describe('PART 4 더 가리기: 실제 샘플 PDF (상욱님이 찾은 경우)', () => {
   const samplePdf = (name) =>
-    new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, {
+    new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, {
       type: 'application/pdf',
     });
   let analysis;

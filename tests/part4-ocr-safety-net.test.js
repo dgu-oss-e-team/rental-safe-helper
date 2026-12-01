@@ -55,7 +55,7 @@ describe('PART 4 안전망: 보내기 전 검사 (validateMaskedText)', () => {
 
 describe('PART 4 안전망: 실제 샘플 PDF에서 잘못 멈추지 않는다', () => {
   const samplePdf = (name) =>
-    new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, {
+    new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, {
       type: 'application/pdf',
     });
   let analysis;

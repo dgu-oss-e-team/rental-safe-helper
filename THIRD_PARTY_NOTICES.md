@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Rental Safety Helper is released under the [MIT License](LICENSE).
+BANGPAE (방패, this repository: rental-safe-helper) is released under the [MIT License](LICENSE).
 It uses the open-source software listed below. Each one keeps its own license.
 The full license texts are included in each package (`node_modules/<package>/LICENSE`) and in the linked repositories.
 
@@ -15,13 +15,14 @@ We did not modify the source code of these libraries.
 | [pdf-lib](https://github.com/Hopding/pdf-lib) | 1.17.1 | MIT | Copyright (c) 2019 Andrew Dillon | Creating the masked PDF |
 | [Fuse.js](https://github.com/krisk/Fuse) | 7.5.0 | Apache-2.0 | Kiro Risk | Name similarity |
 | [js-yaml](https://github.com/nodeca/js-yaml) | 5.5.0 | MIT | Copyright (C) 2011-2015 Vitaly Puzrin | Reading YAML rule files |
+| [Pretendard](https://github.com/orioncactus/pretendard) (font, `src/assets/fonts/`) | Variable | SIL Open Font License 1.1 | Copyright (c) 2021 Kil Hyung-jin, with Adobe, Inter and M PLUS 1 copyrights ([license file](src/assets/fonts/LICENSE-Pretendard.txt)) | Website font |
 
 These libraries also bring in smaller packages (for example pako, @pdf-lib/standard-fonts, @pdf-lib/upng, tslib).
 They use MIT, Zlib, 0BSD, BSD-2-Clause or Apache-2.0 licenses. The full list is in `package-lock.json`.
 
-## Downloaded by the browser when OCR is used
+## OCR files served from this website (`public/tesseract/`)
 
-Tesseract.js downloads these files from the jsDelivr CDN the first time a photo or scan is read. Your documents are not sent anywhere; only these program and data files are downloaded.
+The browser loads these files from this website (not from a CDN) the first time a photo or scan is read. Your documents are not sent anywhere; only these program and data files are downloaded from this site.
 
 | Files | License | Project |
 |---|---|---|
@@ -31,15 +32,20 @@ Tesseract.js downloads these files from the jsDelivr CDN the first time a photo 
 
 ## Fonts in the sample documents
 
-These fonts are embedded (as subsets) in the fake sample PDFs. The PDFs are made by `scripts/make-sample-pdfs.mjs`, which loads the fonts from Google Fonts. They stand in for the fonts used on real Korean property registers and lease contracts (Batang, Gulim, Dotum), which cannot be redistributed.
+These fonts are embedded (as subsets) in the fake sample and test PDFs, which are made by `scripts/make-sample-pdfs.mjs`.
+We do not redistribute any font files here; only the glyphs used in each PDF are embedded in that PDF.
+
+- The website samples (`public/samples/*.pdf`) and the evaluation set (`tests/eval/docs/*.pdf`) use the same Windows fonts as real Korean property registers and lease contracts. Their embedding permission is "Editable", which allows embedding subsets in documents that are shared.
+- The older samples, now used only by tests (`tests/fixtures/legacy-sample-*.pdf`), and the other test fixtures use open fonts loaded from Google Fonts.
 
 | Font | License | Where |
 |---|---|---|
-| [Nanum Myeongjo](https://fonts.google.com/specimen/Nanum+Myeongjo) | SIL Open Font License 1.1 | `public/samples/sample-registry.pdf` (text), `public/samples/sample-lease.pdf` (clauses), test-only `tests/fixtures/form-*.pdf` |
-| [Courier Prime](https://fonts.google.com/specimen/Courier+Prime) | SIL Open Font License 1.1 | `public/samples/sample-registry.pdf` (numbers and Latin letters, fixed width like BatangChe), test-only `tests/fixtures/form-*-registry.pdf` |
-| [Nanum Gothic](https://fonts.google.com/specimen/Nanum+Gothic) | SIL Open Font License 1.1 | `public/samples/sample-lease.pdf` (body text), test-only `tests/fixtures/form-private-lease.pdf`, `tests/fixtures/form-individual-lease*.pdf` |
-| [Nanum Gothic Coding](https://fonts.google.com/specimen/Nanum+Gothic+Coding) | SIL Open Font License 1.1 | `public/samples/sample-lease.pdf` (amounts and numbers), test-only `tests/fixtures/form-private-lease.pdf` |
-| [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR) | SIL Open Font License 1.1 | `public/samples/sample-lease.pdf` (titles), the test-only `tests/fixtures/dense-*.pdf`, and titles in `tests/fixtures/form-private-lease.pdf`, `tests/fixtures/form-individual-lease*.pdf` |
+| BatangChe, Dotum, Malgun Gothic (Microsoft) | Windows fonts, embedding permission "Editable" (subsets only, the font files are not redistributed) | `public/samples/*.pdf`, `tests/eval/docs/*.pdf` |
+| [Nanum Myeongjo](https://fonts.google.com/specimen/Nanum+Myeongjo) | SIL Open Font License 1.1 | `tests/fixtures/legacy-sample-registry.pdf` (text), `tests/fixtures/legacy-sample-lease.pdf` (clauses), test-only `tests/fixtures/form-*.pdf` |
+| [Courier Prime](https://fonts.google.com/specimen/Courier+Prime) | SIL Open Font License 1.1 | `tests/fixtures/legacy-sample-registry.pdf` (numbers and Latin letters, fixed width like BatangChe), test-only `tests/fixtures/form-*-registry.pdf` |
+| [Nanum Gothic](https://fonts.google.com/specimen/Nanum+Gothic) | SIL Open Font License 1.1 | `tests/fixtures/legacy-sample-lease.pdf` (body text), test-only `tests/fixtures/form-private-lease.pdf`, `tests/fixtures/form-individual-lease*.pdf` |
+| [Nanum Gothic Coding](https://fonts.google.com/specimen/Nanum+Gothic+Coding) | SIL Open Font License 1.1 | `tests/fixtures/legacy-sample-lease.pdf` (amounts and numbers), test-only `tests/fixtures/form-private-lease.pdf` |
+| [Noto Sans KR](https://fonts.google.com/noto/specimen/Noto+Sans+KR) | SIL Open Font License 1.1 | `tests/fixtures/legacy-sample-lease.pdf` (titles), the test-only `tests/fixtures/dense-*.pdf`, and titles in `tests/fixtures/form-private-lease.pdf`, `tests/fixtures/form-individual-lease*.pdf` |
 | [Noto Sans Math](https://fonts.google.com/noto/specimen/Noto+Sans+Math) | SIL Open Font License 1.1 | test-only `tests/fixtures/form-individual-lease*.pdf` (symbols such as √ and ∼ that the Nanum fonts do not have) |
 
 ## Rules referenced in our code

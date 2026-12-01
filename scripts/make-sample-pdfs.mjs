@@ -2,7 +2,10 @@
 //
 // 사용법: node scripts/make-sample-pdfs.mjs "<Chrome 또는 Edge 실행 파일 경로>" [--dense | --forms | --individual]
 //   예) node scripts/make-sample-pdfs.mjs "C:/Program Files/Google/Chrome/Application/chrome.exe"
-// 결과: public/samples/sample-registry.pdf, public/samples/sample-lease.pdf (시연용)
+// 결과: public/samples/sample-registry.pdf, public/samples/sample-lease.pdf (시연용 "Try with sample data")
+//   12/1부터 가짜세트4를 복사해 이름·생년월일만 바꾼 서류다 (sample-*.html). 계약서는 특약 별지(sample-lease-terms.html)를 붙여 7쪽.
+//   예전 샘플(김철수 등)은 tests/fixtures/legacy-sample-*.pdf로 옮겨 테스트가 그대로 쓴다 (원본 legacy-sample-*.html).
+//   Windows 글꼴을 쓰므로 Windows에서 만든다.
 // --dense: tests/fixtures/dense-registry.pdf, tests/fixtures/dense-lease.pdf (테스트용, #139)
 //   공개 양식 구조를 따른 빽빽한 가짜 서류. 마스킹 상자가 옆 글자를 덮지 않는지 확인한다. 사이트에는 들어가지 않는다.
 // --forms: tests/fixtures/form-private-lease.pdf, form-coowner-registry.pdf, form-trust-registry.pdf (테스트용, #165)
@@ -45,21 +48,29 @@ const EVAL_DOCS = {
   'set4-registry': ['set4-registry'],
   'set4-lease': ['set4-lease', 'set4-lease-terms'],
 };
+/** 기본(시연 샘플): 만들 PDF → 이어 붙일 HTML 원본 (계약서 뒤에 특약 별지) */
+const SAMPLE_DOCS = {
+  'sample-registry': ['sample-registry'],
+  'sample-lease': ['sample-lease', 'sample-lease-terms'],
+};
+const sampleSet = !evalSet && !dense && !forms && !individual;
+/** 여러 HTML을 이어 붙여 PDF 하나로 만드는 모드 (평가 세트, 시연 샘플) */
+const joinDocs = evalSet ? EVAL_DOCS : sampleSet ? SAMPLE_DOCS : null;
 const outDir = evalSet
   ? join(root, 'tests', 'eval', 'docs')
   : dense || forms || individual
     ? join(root, 'tests', 'fixtures')
     : join(root, 'public', 'samples');
 const htmlDir = evalSet ? join(root, 'scripts', 'sample-docs', 'eval') : join(root, 'scripts', 'sample-docs');
-const names = evalSet
-  ? [...new Set(Object.values(EVAL_DOCS).flat())]
+const names = joinDocs
+  ? [...new Set(Object.values(joinDocs).flat())]
   : individual
   ? ['form-individual-registry', 'form-individual-lease', 'form-individual-lease-risky']
   : forms
   ? ['form-private-lease', 'form-coowner-registry', 'form-trust-registry']
   : dense
     ? ['dense-registry', 'dense-lease']
-    : ['sample-registry', 'sample-lease'];
+    : [];
 const port = 9335;
 const profile = mkdtempSync(join(tmpdir(), 'sample-pdf-'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,8 +109,8 @@ try {
     });
 
   mkdirSync(outDir, { recursive: true });
-  // --eval은 HTML마다 임시 폴더에 찍고, 아래에서 별지를 붙여 최종 PDF를 만든다
-  const printDir = evalSet ? join(profile, 'printed') : outDir;
+  // 평가 세트·시연 샘플은 HTML마다 임시 폴더에 찍고, 아래에서 별지를 붙여 최종 PDF를 만든다
+  const printDir = joinDocs ? join(profile, 'printed') : outDir;
   mkdirSync(printDir, { recursive: true });
   for (const name of names) {
     const url = pathToFileURL(join(htmlDir, `${name}.html`)).href;
@@ -109,13 +120,13 @@ try {
     await send('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => true)', awaitPromise: true });
     const pdf = await send('Page.printToPDF', { preferCSSPageSize: true, printBackground: true });
     writeFileSync(join(printDir, `${name}.pdf`), Buffer.from(pdf.result.data, 'base64'));
-    if (!evalSet) console.log(`만듦: ${join(outDir, `${name}.pdf`)}`);
+    if (!joinDocs) console.log(`만듦: ${join(outDir, `${name}.pdf`)}`);
   }
   ws.close();
-  if (evalSet) {
+  if (joinDocs) {
     // pdf-lib로 쪽을 이어 붙인다. 문서 정보(만든 프로그램·날짜)는 넣지 않는다.
     const { PDFDocument } = await import('pdf-lib');
-    for (const [out, parts] of Object.entries(EVAL_DOCS)) {
+    for (const [out, parts] of Object.entries(joinDocs)) {
       const doc = await PDFDocument.create({ updateMetadata: false });
       for (const part of parts) {
         const src = await PDFDocument.load(readFileSync(join(printDir, `${part}.pdf`)), { updateMetadata: false });

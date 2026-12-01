@@ -1,7 +1,7 @@
 // PART 5. 통합 테스트: 사진·스캔 서류 흐름 (#97)
 // 읽기 → "글자 확인" 단계(#54) → 개인정보 탐지·위험 점검 → 목적별 마스킹·프롬프트
 //
-// 테스트 환경(Node)에서는 실제 OCR을 돌릴 수 없으므로, 가짜 샘플 PDF(public/samples)를 읽은 결과를
+// 테스트 환경(Node)에서는 실제 OCR을 돌릴 수 없으므로, 예전 가짜 샘플 PDF(tests/fixtures/legacy-sample-*.pdf)를 읽은 결과를
 // "OCR로 읽은 것처럼" 바꿔서 쓴다: sourceType을 image_pdf로, 모든 줄에 confidence를 붙이고,
 // 몇 줄에는 흔한 OCR 실수(숫자 0 → 영문 O)와 낮은 confidence를 넣는다. 이름·번호·주소는 모두 가짜다.
 import { describe, it, expect, beforeAll } from 'vitest';
@@ -17,7 +17,7 @@ import { MASKING_PURPOSE, SOURCE_TYPE, RISK_STATUS, isValidBBox } from '../src/s
 import { getFlaggedBlocks } from '../src/features/document-input/index.js';
 
 const samplePdf = (name) =>
-  new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, {
+  new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, {
     type: 'application/pdf',
   });
 

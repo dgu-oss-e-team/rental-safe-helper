@@ -7,7 +7,7 @@ import { analyzeDocuments, prepareForAi, recheckPeople } from '../src/app/pipeli
 import { MASKING_PURPOSE, DOCUMENT_TYPE, SOURCE_TYPE, RISK_STATUS, isValidBBox } from '../src/shared/document-model.js';
 
 const samplePdf = (name) =>
-  new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, {
+  new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, {
     type: 'application/pdf',
   });
 

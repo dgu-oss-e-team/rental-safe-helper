@@ -13,7 +13,7 @@ const SUMMARY_HEAD = 'Extracted items from the property register';
 const REGISTRY_LABEL = 'Registry (extracted)';
 
 const samplePdf = (name) =>
-  new File([readFileSync(new URL(`../public/samples/${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
+  new File([readFileSync(new URL(`./fixtures/legacy-${name}.pdf`, import.meta.url))], `${name}.pdf`, { type: 'application/pdf' });
 
 /** 프롬프트에서 "### 제목" 아래 글 (다음 "### " 또는 "## " 제목까지) */
 function section(prompt, title) {

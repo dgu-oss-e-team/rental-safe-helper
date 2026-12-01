@@ -123,7 +123,7 @@ describe('PART 5 탐지가 놓친 이름 줄을 가리면 보내기 전 검사�
 
   it('등기부에서는 찾은 이름을 계약서에서 놓치면 멈추고, 그 줄들을 가리면 프롬프트까지 간다', async () => {
     const r = await analyzeDocuments({
-      files: [file('public/samples/sample-registry.pdf', 'registry.pdf'), file('public/samples/sample-lease.pdf', 'lease.pdf')],
+      files: [file('tests/fixtures/legacy-sample-registry.pdf', 'registry.pdf'), file('tests/fixtures/legacy-sample-lease.pdf', 'lease.pdf')],
     });
     expect(r.ok).toBe(true);
     const analysis = r.data;
