@@ -20,7 +20,15 @@ import { MASKING_ACTION, PII_TYPE, isValidBBox } from '../../shared/document-mod
 /** @typedef {import('../../shared/document-model.js').PiiFinding} PiiFinding */
 /** @typedef {{ personId: string, alias: string, roles: string[], findingIds: string[], status: string }} PersonGroup */
 /** @typedef {{ x: number, y: number, width: number, height: number }} BBox */
-/** @typedef {{ id: string, documentId: string, blockId: string, value: string, pageIndex: number, bbox: BBox }} AddEdit */
+/**
+ * 사용자가 더 가린 것.
+ * - 글자 가리기("Hide selected text", 내 정보 확인): value = 가린 글자, bbox = 그 줄
+ * - 직접 그린 상자(③ 페이지 그림에 네모 그리기): boxId가 있다. 한 상자는 여러 add로 저장된다.
+ *     · 그림만 덮는 add: value '' (글자 없음), blockId '' → PDF 상자만
+ *     · 상자와 겹친 줄마다 add: value = 그 줄 원래 글자, wholeBlock: true → 프롬프트에서 그 줄 전체를 가림, PDF는 그린 상자
+ *   OCR이 못 읽은 글자(그림에만 있음)도 덮고, 읽었지만 개인정보로 못 알아본 글자도 프롬프트에 남지 않게 한다.
+ * @typedef {{ id: string, documentId: string, blockId: string, value: string, pageIndex: number, bbox: BBox, boxId?: string, wholeBlock?: boolean }} AddEdit
+ */
 /** @typedef {{ remove?: string[], add?: AddEdit[] }} MaskingEdits */
 
 const REDACTED = '[REDACTED]';
@@ -85,16 +93,27 @@ export function resolveRemovals(findings, personGroups, edits) {
  * @param {MaskingEdits | undefined} edits
  */
 export function hasInvalidAddPosition(edits) {
-  return validAdds(edits).some((a) => !Number.isInteger(a.pageIndex) || a.pageIndex < 0 || !isValidBBox(a.bbox));
+  return [...validAdds(edits), ...boxOnlyAdds(edits)].some(
+    (a) => !Number.isInteger(a.pageIndex) || a.pageIndex < 0 || !isValidBBox(a.bbox),
+  );
 }
 
 /**
- * add 목록 → 마스킹 계획 항목 (항상 REDACT)
+ * 직접 그린 상자 중 그림만 덮는 add (글자 없음). 글자 가리기·검사에서는 쓰지 않고 PDF 상자로만 쓴다.
+ * @param {MaskingEdits | undefined} edits
+ * @returns {AddEdit[]}
+ */
+export function boxOnlyAdds(edits) {
+  return (edits?.add ?? []).filter((a) => a && typeof a.boxId === 'string' && a.boxId !== '' && (a.value ?? '') === '');
+}
+
+/**
+ * add 목록 → 마스킹 계획 항목 (항상 REDACT). 직접 그린 상자도 넣는다.
  * 먼저 hasInvalidAddPosition()으로 위치를 확인한 뒤 부른다.
  * @param {MaskingEdits | undefined} edits
  */
 export function addEditsToItems(edits) {
-  return validAdds(edits).map((a) => ({
+  return [...validAdds(edits), ...boxOnlyAdds(edits)].map((a) => ({
     findingId: a.id,
     action: MASKING_ACTION.REDACT,
     replacement: REDACTED,
@@ -115,6 +134,9 @@ export function maskAddsInBlock(text, documentId, blockId, edits) {
   let out = text;
   for (const a of validAdds(edits)) {
     if (a.documentId !== documentId || a.blockId !== blockId) continue;
+    // 직접 그린 상자와 겹친 줄: 개인정보를 먼저 가린 뒤라 원래 글자와 안 맞을 수 있어서 줄 전체를 가린다.
+    // 블록이 여러 줄이면 줄 수는 지킨다 (계약서 인적사항 요약이 줄 번호로 범위를 맞추므로, #428 정연님 리뷰)
+    if (a.wholeBlock === true) return out.split('\n').map(() => REDACTED).join('\n');
     out = out.split(a.value).join(REDACTED);
   }
   return out;

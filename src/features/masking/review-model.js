@@ -207,10 +207,18 @@ export function boxForValue(line, value) {
  */
 export function removeAdd(edits, id) {
   const all = edits?.add ?? [];
-  const value = all.find((a) => a.id === id)?.value;
+  const target = all.find((a) => a.id === id);
+  // 직접 그린 상자: 그 상자로 만든 add(그림 상자 + 겹친 줄)만 함께 되돌린다 (빈 글자끼리 묶이지 않게)
+  if (target?.boxId) {
+    return {
+      remove: [...(edits?.remove ?? [])],
+      add: all.filter((a) => a.boxId !== target.boxId).map((a) => ({ ...a })),
+    };
+  }
+  const value = target?.value;
   return {
     remove: [...(edits?.remove ?? [])],
-    add: all.filter((a) => a.id !== id && (value === undefined || a.value !== value)).map((a) => ({ ...a })),
+    add: all.filter((a) => a.id !== id && (value === undefined || a.boxId || a.value !== value)).map((a) => ({ ...a })),
   };
 }
 
