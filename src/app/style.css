@@ -2161,6 +2161,28 @@ button.text-button {
   border-radius: var(--radius-sm);
 }
 
+/* "Answer now"로 내려온 "Help us check who is who" 칸: 주황색 테두리로 어디인지 보이게 한다 */
+.results-screen .question-card {
+  /* 내려왔을 때 위쪽 테두리가 화면 끝에 붙어 잘리지 않게 */
+  scroll-margin-top: 16px;
+}
+
+.results-screen .question-card.is-target {
+  /* 테두리 1px + 그림자 2px = 진한 주황 3px, 바깥에 옅은 주황 띠 (칸 크기는 그대로) */
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand), 0 0 0 7px var(--brand-ring);
+  animation: question-card-ring 1.2s var(--ease-out);
+}
+
+@keyframes question-card-ring {
+  0% { box-shadow: 0 0 0 2px var(--brand), 0 0 0 16px var(--brand-ring); }
+  100% { box-shadow: 0 0 0 2px var(--brand), 0 0 0 7px var(--brand-ring); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-screen .question-card.is-target { animation: none; }
+}
+
 /* ---------- ③ 확인 ---------- */
 .review-screen,
 .confirm-screen {

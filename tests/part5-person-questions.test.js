@@ -167,6 +167,17 @@ describe('PART 5 ② 화면: 질문 카드 수와 안내 (#171)', () => {
     expect(node.querySelector('.question-notice')?.textContent).toContain('1 person');
   });
 
+  it('"Answer now"를 누르면 질문 칸에 주황색 테두리(is-target)를 친다', () => {
+    const node = screenFor(onlyTwo);
+    const card = /** @type {HTMLElement} */ (node.querySelector('.question-card'));
+    expect(card.querySelector('h2')?.textContent).toBe('Help us check who is who');
+    expect(card.classList.contains('is-target')).toBe(false);
+    card.scrollIntoView = vi.fn();
+    /** @type {HTMLButtonElement} */ (node.querySelector('#go-questions')).click();
+    expect(card.classList.contains('is-target')).toBe(true);
+    expect(card.scrollIntoView).toHaveBeenCalled();
+  });
+
   it('하나뿐인 카드에 답하면 "답을 반영했다" 안내로 바뀐다', () => {
     const { id } = setup(onlyTwo);
     const node = screenFor(onlyTwo, { [id('LANDLORD')]: null });

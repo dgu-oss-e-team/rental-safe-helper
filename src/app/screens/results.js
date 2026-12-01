@@ -265,10 +265,15 @@ export function resultsScreen(state, act) {
         questions,
         // 답한 자리에서 바로 무엇이 바뀌었는지 보이게 한다 (개선 목록 5번)
         resultsUpdatedNotice(state.resultChanges, 'here', autoMove),
-      ])
+      ], 'question-card')
     : null;
   const goToQuestions = () => {
     if (!questionCard) return;
+    // 내려간 곳이 어느 칸인지 보이게 주황색 테두리를 친다. 답하면 화면을 다시 그려서 테두리가 사라진다
+    // (다시 눌렀을 때 테두리 효과가 다시 보이게 클래스를 뺐다가 넣는다)
+    questionCard.classList.remove('is-target');
+    void questionCard.offsetWidth;
+    questionCard.classList.add('is-target');
     questionCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     // 화면 낭독기·키보드 사용자도 질문으로 옮겨 가도록 제목에 포커스
     const heading = questionCard.querySelector('h2');
