@@ -237,8 +237,7 @@ async function runAnalysis(files, slots = null, parts = null, partItems = null) 
   appState.setState({ busy: 'Reading your documents…', error: null });
   const p = await pipeline();
   if (!p) return;
-  // 흐린 줄이 있어도 멈추지 않고 받아서 사용자가 확인하게 한다 (확인 전에는 다음으로 못 감)
-  // 사진 OCR은 쪽마다 몇 초씩 걸리므로 어디까지 읽었는지 보여 준다
+  // 흐린 줄이 있어도 멈추지 않고 받는다. 사진 OCR은 쪽마다 몇 초씩 걸리므로 어디까지 읽었는지 보여 준다
   const onProgress = (/** @type {import('./pipeline.js').ReadProgress} */ at) => appState.setState({ busy: readingText(at, slots) });
   const read = await p.readDocuments({ files, parts: parts ?? undefined }, { allowLowConfidence: true, onProgress });
   if (!read.ok) {
@@ -247,16 +246,10 @@ async function runAnalysis(files, slots = null, parts = null, partItems = null) 
   }
   // 한 칸에 함께 올린 조각의 종류 (#305). 글자 확인 단계를 거쳐도 ② 화면에서 쓰도록 바로 남겨 둔다.
   appState.setState({ uploadParts: uploadPartsOf(read.data.partTypes, partItems) });
-  const ocrIndexes = read.data.documents.map((d, i) => (p.needsTextReview(d) ? i : -1)).filter((i) => i >= 0);
-  if (ocrIndexes.length > 0) {
-    ocrDraft = structuredClone(ocrIndexes.map((i) => read.data.documents[i]));
-    appState.setState({
-      busy: null,
-      step: 'confirm',
-      ocrReview: { read: read.data, files: ocrIndexes.map((i) => read.data.files[i]), slots },
-    });
-    return;
-  }
+  // 사진·스캔 서류도 글자 PDF처럼 바로 ② 결과로 간다. 못 읽은 항목은 "Could not check"로 나온다.
+  // 줄마다 원문과 비교하는 "Check the text we read"는 외국인 사용자에게 너무 어렵고(사진 계약서 한 장에 65~77줄) 한국어를 읽어야 해서,
+  // ② 결과의 선택 버튼(reviewText)으로만 연다. 개인정보는 보내기 전 검사·③ 미리보기·내 정보 확인·PDF 다시 검사가 지킨다.
+  // (평가 세트 사진 5번: 줄을 하나도 안 고친 경우에도 AI 전송 직전 남은 개인정보 0)
   await finishAnalysis(p, read.data, slots);
 }
 
@@ -376,7 +369,8 @@ const act = {
   },
   async confirmOcr() {
     const { ocrReview } = appState.getState();
-    if (!ocrReview || act.countOcrLinesToCheck(ocrDraft) > 0) return;
+    // 글자 확인은 선택이다: 표시된 줄을 다 확인하지 않아도 고친 글자로 다시 분석한다
+    if (!ocrReview) return;
     const p = await pipeline();
     if (!p) return;
     // 고친 서류를 원래 자리에 넣는다 (documentId로 찾기)
@@ -386,10 +380,12 @@ const act = {
   },
   cancelOcr() {
     ocrDraft = [];
-    appState.setState({ ocrReview: null, step: 'upload', error: null });
+    // 글자 확인은 ② 결과에서 여는 선택 단계라, 고치지 않고 나가면 결과로 돌아간다 (결과가 없으면 ①)
+    const { analysis } = appState.getState();
+    appState.setState({ ocrReview: null, step: analysis ? 'results' : 'upload', error: null });
   },
   reviewText() {
-    // 보내기 전 검사가 멈춘 사진 서류: 이미 확인한 글자로 글자 확인 단계를 다시 연다 (#286)
+    // 사진 서류의 글자 확인(선택): ② 결과의 버튼, 또는 보내기 전 검사가 멈췄을 때 연다 (#286). 고친 글자는 그대로 이어서 고친다
     const { analysis, uploadSlots } = appState.getState();
     const back = analysis ? textReviewFromAnalysis(analysis, uploadSlots) : null;
     if (!back) return;
