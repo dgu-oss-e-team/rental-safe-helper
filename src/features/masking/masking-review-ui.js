@@ -346,8 +346,8 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
     return el('tr', { class: row.shown ? 'mr-row-shown' : undefined }, [
       // data-label: 휴대폰에서 표를 줄마다 쌓을 때 칸 이름으로 쓴다 (#382, 프로토타입 v2)
       el('td', { class: 'mr-type', 'data-label': 'Type' }, [TYPE_TEXT[row.type] ?? row.type, el('br'), el('span', { class: 'mr-note' }, [where])]),
-      // 원본 글자는 이 화면에만 보여 준다 (AI로 보내지 않음)
-      el('td', { class: 'mr-original', 'data-label': 'In your document' }, [row.values.join(' / ')]),
+      // 원본 글자는 이 화면에만 보여 준다 (AI로 보내지 않음). 브라우저 페이지 번역으로도 나가지 않게 translate="no"
+      el('td', { class: 'mr-original', 'data-label': 'In your document', translate: 'no' }, [row.values.join(' / ')]),
       el('td', { class: 'mr-sees', 'data-label': 'What the AI sees' }, [resultBadge(row)]),
       // 항상 가리는 항목(🔒)은 Show가 없으니 안내도 없다
       el('td', { class: 'mr-ctl', 'data-label': 'Show to AI' }, [control, note]),
@@ -384,7 +384,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
         sendNote(modeOf.get(doc.documentId)),
         el(
           'div',
-          { class: 'masked mr-doc' },
+          // 가린 한국어 원문: 아직 못 가린 원본 개인정보가 남아 있을 수 있는 곳이다. 페이지 번역을 켜면 원문이 번역 서버로 가고,
+          // 줄이 번역되면 "Hide selected text"로 고른 글자가 원래 글과 안 맞아 가릴 수 없다 → translate="no" (#412 정연님 리뷰)
+          { class: 'masked mr-doc', translate: 'no' },
           lines.map(({ block, pageIndex, text }) => {
             const lineId = `${doc.documentId}::${block.blockId}`;
             lineInfo.set(lineId, { doc, block, pageIndex });
@@ -403,7 +405,8 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
   // role="status"는 글이 "바뀔 때" 읽어 준다. 처음 알릴 때는 빈 칸으로 그리고, 조금 뒤에 글을 넣는다.
   // 이미 알린 안내면(가린 뒤 화면이 한 번 더 그려지는 경우) 글을 처음부터 넣어서 다시 읽지 않게 한다.
   const noteEntry = note ? lastHideNote : null;
-  const hint = el('span', { class: 'mr-note', role: 'status' }, [noteEntry?.announced ? note : '']);
+  // 안내에 가린 글자("Hid "…" in 2 places")가 들어가서 페이지 번역에서 뺀다
+  const hint = el('span', { class: 'mr-note', role: 'status', translate: 'no' }, [noteEntry?.announced ? note : '']);
   if (noteEntry && !noteEntry.announced) {
     setTimeout(() => {
       // 그사이 다시 그려져서 이 칸이 화면에 없으면, 새로 그린 칸이 알린다
@@ -569,7 +572,8 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
               });
               const docs = [...new Set(list.map((a) => DOC_SHORT[docType.get(a.documentId)] ?? 'Document'))].join(', ');
               const places = list.length > 1 ? `${list.length} places, ` : '';
-              return el('li', {}, [el('span', {}, [`"${value}" `, el('span', { class: 'mr-note' }, [`(${places}${docs})`])]), undo]);
+              // 사용자가 가린 원본 글자: 페이지 번역에서 뺀다
+              return el('li', {}, [el('span', { translate: 'no' }, [`"${value}" `, el('span', { class: 'mr-note' }, [`(${places}${docs})`])]), undo]);
             }),
           ),
         ]);

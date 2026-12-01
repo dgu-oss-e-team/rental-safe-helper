@@ -360,6 +360,13 @@ export function renderOcrEditor({ documents = [], files = [], onChange } = {}) {
             id: inputId,
             class: 'ocr-input',
             'aria-label': `Page ${page.pageIndex + 1} line ${blockIdx + 1}`,
+            // 원본 서류 글자(이름·번호)가 들어가는 칸: 브라우저 맞춤법 검사(향상된 맞춤법 검사·Microsoft Editor)와
+            // 페이지 번역이 이 글자를 외부 서버로 보내지 않게 끈다. 자동 완성·자동 고침도 끈다.
+            spellcheck: 'false',
+            autocomplete: 'off',
+            autocorrect: 'off',
+            autocapitalize: 'off',
+            translate: 'no',
           })
         );
         textarea.value = block.text;

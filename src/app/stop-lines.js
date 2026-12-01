@@ -47,7 +47,7 @@ export function stopLinesPanel(lines, onHide) {
       { class: 'stop-line-list' },
       boxes.map(({ line, box }) =>
         el('li', {}, [
-          el('label', { for: box.id }, [box, ` Page ${line.pageIndex + 1}: `, el('span', { class: 'stop-line-text' }, [line.text])]),
+          el('label', { for: box.id }, [box, ` Page ${line.pageIndex + 1}: `, el('span', { class: 'stop-line-text', translate: 'no' }, [line.text])]),
         ]),
       ),
     ),

@@ -81,13 +81,18 @@ export function renderPersonQuestions({ analysis, personAnswers, onChange, quest
         el('p', { class: 'pq-text' }, [
           'We could not confirm who the ',
           el('strong', {}, [rolesText(q.roles)]),
-          ` (${q.alias}, written as "${namesText(q.names)}") is. Your answer updates the results.`,
+          // 실제 이름은 화면에만 보여 준다. 브라우저 페이지 번역으로 나가지 않게 translate="no" (글자는 그대로)
+          ` (${q.alias}, written as "`,
+          el('span', { translate: 'no' }, [namesText(q.names)]),
+          '") is. Your answer updates the results.',
         ]),
         ...q.candidates.map((c) =>
           option(`${name}-${c.personId}`, c.personId, [
             'Same person as the ',
             el('strong', {}, [rolesText(c.roles)]),
-            ` (${c.alias}, "${namesText(c.names)}")`,
+            ` (${c.alias}, "`,
+            el('span', { translate: 'no' }, [namesText(c.names)]),
+            '")',
           ]),
         ),
         option(`${name}-none`, null, ['A different person']),
