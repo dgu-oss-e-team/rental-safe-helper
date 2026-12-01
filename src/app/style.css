@@ -2183,7 +2183,7 @@ button.text-button {
   padding: 8px 6px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
@@ -2238,7 +2238,6 @@ button.text-button {
 }
 
 .review-screen .mr-show-note {
-  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -2394,7 +2393,7 @@ button.text-button {
   }
 
   .review-screen .mr-table td.mr-original {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .review-screen .mr-table td.mr-original::before {
@@ -2438,4 +2437,22 @@ button.text-button {
   font-size: 13px;
   line-height: 1.5;
   color: var(--ink-soft);
+}
+
+/* ③ 확인 화면 글씨: ①·② 본문(14~15px)보다 한 단계 작아서 키운다 (가장 꼼꼼히 보는 화면, 가독성 점검)
+   PART 4 masking-review.css는 그대로 두고 이 화면에서만 덮어쓴다 */
+.review-screen .mr-note,
+.review-screen .mr-doc,
+.review-screen .mr-undo {
+  font-size: 14px;
+}
+
+.review-screen .mr-result,
+.review-screen .mr-locked {
+  font-size: 13px;
+}
+
+/* Show 옆 짧은 안내는 좁은 칸이라 한 단계 작게. 크기는 여기 한 곳에서만 정한다 (위 .mr-note 규칙보다 뒤에 둔다, #421 정연님 리뷰) */
+.review-screen .mr-note.mr-show-note {
+  font-size: 13px;
 }
