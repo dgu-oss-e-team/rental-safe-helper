@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
+  formatBirthDate,
   compareOwnerAndLandlord,
   compareAccountHolderAndLandlord,
   compareAddresses,
@@ -144,8 +145,8 @@ describe('PART 3 소유자 ↔ 임대인 비교 (OWNER_MISMATCH)', () => {
 
   it('근거 칸(evidence)은 화면용 실제 값, 값이 없으면 —', () => {
     const r = compareOwnerAndLandlord(fields(), groups());
-    expect(r.data.evidence.left).toEqual({ label: 'Registry owner', value: '김철수 (birth 800101)' });
-    expect(r.data.evidence.right.value).toBe('김철수 (birth 750315)');
+    expect(r.data.evidence.left).toEqual({ label: 'Registry owner', value: '김철수 (born 1980-01-01)' });
+    expect(r.data.evidence.right.value).toBe('김철수 (born 1975-03-15)');
 
     const f = fields();
     f.registry.owners = null;
@@ -1155,5 +1156,43 @@ describe('PART 3 임대인 이름을 못 읽었을 때 예금주 ↔ 등기부 �
       legend: {},
     });
     for (const secret of ['이가상', '김철수']) expect(p.data).not.toContain(secret);
+  });
+});
+
+describe('formatBirthDate(): 화면용 생년월일 (#382 사용성 점검)', () => {
+  it('6자리·8자리를 YYYY-MM-DD로, 날짜가 아니면 그대로', () => {
+    expect(formatBirthDate('800101')).toBe('1980-01-01');
+    expect(formatBirthDate('19800101')).toBe('1980-01-01');
+    expect(formatBirthDate('050315')).toBe('2005-03-15');
+    expect(formatBirthDate('801301')).toBe('801301');
+    expect(formatBirthDate('12345')).toBe('12345');
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('6자리 연도 경계: 올해 끝 두 자리까지는 2000년대, 그보다 크면 1900년대 (2026년 기준)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-01T00:00:00'));
+    expect(formatBirthDate('260101')).toBe('2026-01-01');
+    expect(formatBirthDate('270101')).toBe('1927-01-01');
+  });
+
+  it('근거 칸의 생년월일(born …)은 AI 프롬프트에 들어가지 않는다 (#378: 생년월일은 화면 전용)', () => {
+    const riskResults = [
+      {
+        ruleId: 'OWNER_MISMATCH',
+        status: RISK_STATUS.STOP,
+        title: 'Owner and landlord check',
+        explanation: '[Owner_A] is the registered owner, but [Landlord_B] is signing as the landlord.',
+        action: "Ask to see the landlord's ID.",
+        evidence: {
+          left: { label: 'Registry owner', value: '김가상 (born 1980-01-01)' },
+          right: { label: 'Contract landlord', value: '김가상 (born 1975-03-15)' },
+        },
+      },
+    ];
+    const p = buildPrompt({ purpose: MASKING_PURPOSE.FRAUD_CHECK, riskResults, maskedText: { DOC_LEASE: 'masked' }, legend: {} });
+    expect(p.ok).toBe(true);
+    for (const secret of ['born', '1980-01-01', '1975-03-15', '800101', '김가상']) expect(p.data).not.toContain(secret);
   });
 });

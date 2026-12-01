@@ -126,7 +126,7 @@ describe('PART 4 화면 ④ 한국어 원문 접기·요약 보기 (개선 목�
     expect(korean.querySelector('.mr-preview')).not.toBeNull();
     expect([...korean.querySelectorAll('button')].some((b) => b.textContent === 'Hide selected text')).toBe(true);
     expect(node.querySelector('.mr-table')?.closest('details')).toBeNull();
-    expect(node.querySelector('.mr-count')?.textContent).toMatch(/^We hid or replaced \d+ of \d+ item\(s\)/);
+    expect(node.querySelector('.mr-count')?.textContent).toMatch(/^We hid or replaced \d+ of \d+ items?/);
   });
 
   it('요약으로 보내는 등기부는 요약 글을 칸 밖에 보여 주고, 서류마다 AI에 무엇이 가는지 적는다', () => {
@@ -203,12 +203,14 @@ describe('PART 4 화면 ④ 요약으로 보내는 곳의 "Show" 안내 (#359)',
       { documentId: REG, mode: 'SUMMARY' },
       { documentId: LEASE, mode: 'MASKED_TEXT' },
     ]);
-    const SUMMARY_NOTE = 'This part is sent to the AI as a summary with role names only, so ticking Show only changes the masked PDF.';
+    const SUMMARY_NOTE = 'PDF only: sent to the AI as a summary';
     // 등기부에만 있는 값: 등기 고유번호, 소유자 김철수
     expect(noteOf(rowsWith(node, '0000-0000-000000')[0])).toBe(SUMMARY_NOTE);
     expect(rowsWith(node, '김철수').map(noteOf).filter((n) => n === SUMMARY_NOTE)).toHaveLength(1);
     // 등기부·계약서 둘 다에 나오는 주소는 "일부만" 안내
-    expect(noteOf(rowsWith(node, '서울특별시 중구 필동로 00, 101호')[0])).toMatch(/^In some places this is not sent to the AI as written/);
+    expect(noteOf(rowsWith(node, '서울특별시 중구 필동로 00, 101호')[0])).toBe('PDF only in some places');
+    // 뜻은 표 위에 한 번만 설명한다 (#382 사용성 점검)
+    expect(node.querySelectorAll('#mr-show-help')).toHaveLength(1);
     // 항상 가리는 항목(🔒)은 Show가 없으니 안내도 없다
     expect(noteOf(rowsWith(node, '800101-1******')[0])).toBeNull();
     // 계약서는 가린 원문 그대로 가므로 안내가 없다
@@ -223,9 +225,7 @@ describe('PART 4 화면 ④ 요약으로 보내는 곳의 "Show" 안내 (#359)',
       ],
       [{ startLine: 3, endLine: 4 }],
     );
-    expect(noteOf(rowsWith(node, 'NGUYEN VAN A')[0])).toBe(
-      'This part is sent to the AI as a summary with role names only, so ticking Show only changes the masked PDF.',
-    );
+    expect(noteOf(rowsWith(node, 'NGUYEN VAN A')[0])).toBe('PDF only: sent to the AI as a summary');
     // 김철수 세 줄(소유자·임대인·예금주) 중 칸 안의 임대인 줄만 안내가 붙는다
     const kims = rowsWith(node, '김철수').map(noteOf);
     expect(kims.filter(Boolean)).toHaveLength(1);
@@ -238,10 +238,12 @@ describe('PART 4 화면 ④ 요약으로 보내는 곳의 "Show" 안내 (#359)',
       { documentId: LEASE, mode: 'MASKED_TEXT' },
     ]);
     const notes = [...node.querySelectorAll('.mr-show-note')].map((n) => n.textContent);
-    expect(notes).toContain('This document is not sent to the AI for this purpose, so ticking Show only changes the masked PDF.');
+    expect(notes).toContain('PDF only: not sent to the AI');
     // 등기부·계약서 둘 다에 나오는 값은 일부만 해당된다는 안내
-    for (const n of notes) expect(n).toMatch(/^(This document is not sent to the AI|In some places this is not sent to the AI as written)/);
+    for (const n of notes) expect(['PDF only: not sent to the AI', 'PDF only in some places']).toContain(n);
     expect(render(undefined).querySelectorAll('.mr-show-note')).toHaveLength(0);
+    // 안내가 하나도 없으면 표 위 설명도 없다
+    expect(render(undefined).querySelector('#mr-show-help')).toBeNull();
   });
 
   it('notSentAsWritten: 한 block에 여러 줄이 있으면 값이 든 줄로 칸 안인지 본다 (#383 리뷰)', () => {

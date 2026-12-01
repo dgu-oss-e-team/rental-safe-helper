@@ -55,7 +55,36 @@ function resolveGroups(people, personGroups) {
  */
 function describePeople(people) {
   if (!Array.isArray(people) || people.length === 0) return null;
-  return people.map((p) => (p.birthDate ? `${p.name} (birth ${p.birthDate})` : p.name)).join(', ');
+  return people.map((p) => (p.birthDate ? `${p.name} (born ${formatBirthDate(p.birthDate)})` : p.name)).join(', ');
+}
+
+/**
+ * 화면용 생년월일: 800101 → 1980-01-01, 19800101 → 1980-01-01 (#382 사용성 점검: 외국인은 YYMMDD를 날짜로 알아보기 어렵다)
+ * 6자리는 연도 앞 두 자리를 추정한다 (올해 끝 두 자리보다 크면 1900년대).
+ * 자리 수(6·8자리)나 월(01~12)·일(01~31) 범위가 맞지 않으면 받은 그대로 둔다. 2월 31일 같은 달력 검사는 하지 않는다.
+ * 비교에는 쓰지 않는다 (비교는 원래 값으로).
+ * @param {string} raw
+ * @returns {string}
+ */
+export function formatBirthDate(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  let y;
+  let rest;
+  if (digits.length === 8) {
+    y = digits.slice(0, 4);
+    rest = digits.slice(4);
+  } else if (digits.length === 6) {
+    const yy = Number(digits.slice(0, 2));
+    const nowYY = new Date().getFullYear() % 100;
+    y = `${yy > nowYY ? 19 : 20}${digits.slice(0, 2)}`;
+    rest = digits.slice(2);
+  } else {
+    return String(raw);
+  }
+  const mm = Number(rest.slice(0, 2));
+  const dd = Number(rest.slice(2, 4));
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return String(raw);
+  return `${y}-${rest.slice(0, 2)}-${rest.slice(2, 4)}`;
 }
 
 /** 이름 비교용: 공백 제거, 대문자 */
