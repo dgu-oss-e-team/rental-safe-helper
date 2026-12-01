@@ -185,10 +185,26 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
   for (const id of [...RULES, 'overall']) {
     const right = okRows.filter((r) => matches(r.expected[id], r.actual[id])).length;
     p(`| 위험 판정 맞음: ${id === 'overall' ? '전체 결론' : id} | ${right} / ${okRows.length} (${percent(rate(right, okRows.length))}) | ${ci(okRows.length - right, okRows.length).replace('상한', '틀림 상한')} |`);
+    if (id === 'ACCOUNT_HOLDER_MISMATCH') {
+      // "맞음"에는 "STOP이 아님"을 기대한 쌍이 들어 있다 → 실제 결과를 나눠 적는다 (#430 리뷰)
+      const stopRows = okRows.filter((r) => r.expected[id] === 'STOP');
+      const sameRows = okRows.filter((r) => r.expected[id] === 'NOT_STOP');
+      const by = (/** @type {string} */ s) => sameRows.filter((r) => r.actual[id] === s).length;
+      p(
+        `| ↳ 예금주 ≠ 임대인 → STOP | ${stopRows.filter((r) => r.actual[id] === 'STOP').length} / ${stopRows.length} | |`,
+      );
+      p(
+        `| ↳ 예금주 = 임대인 → STOP 아님 | ${sameRows.length - by('STOP')} / ${sameRows.length} (확인 불가 ${by('UNVERIFIABLE')}, 경고 없음 ${by('NO_FLAG')}, CHECK ${by('CHECK')}) | |`,
+      );
+    }
   }
   p(`| 기준선: 정규식만 썼을 때 미탐지 | ${regexMissed} / ${det.length} (${percent(rate(regexMissed, det.length))}) | |`);
   p();
   p('위험 판정의 신뢰구간은 "틀린 비율"의 구간이다. 0건이면 Wilson 95% 상한만 적는다.');
+  p(
+    '예금주 = 임대인인 쌍은 계약서 예금주 칸에 생년월일이 없어 같은 이름이라도 같은 사람으로 확정하지 않는다. 그래서 "확인 불가"가 되고, 화면에서 사용자에게 "같은 사람인가요?"라고 묻는다. 이 평가는 사용자가 답하기 전의 결과다.',
+  );
+  p('정규식만 쓴 기준선의 미탐지는 대부분 이름·주소다 (정규식은 원래 번호만 찾는다). 번호는 정규식으로, 이름·주소는 서식 규칙(칸 이름·서명란·문맥)으로 찾는다.');
   p();
 
   // 1. 종류별 미탐지 + 기준선
@@ -303,6 +319,7 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
   p();
   p('- 서식은 두 가지 계약서(민간임대 표준, 법무부 주택임대차 표준)와 등기부 열람본 한 가지다. 처음 보는 서식은 이 평가로 말할 수 없다.');
   p('- 글자가 들어 있는 PDF만 평가했다. 사진(OCR)은 `docs/EVALUATION.md` 5번(사진 19장)에서 따로 말한다.');
+  p('- 주민·외국인등록번호는 검증 숫자가 틀리게, 전화는 가운데가 0으로 시작하게 만들어 실제로 존재할 수 없는 번호다. 계좌번호는 은행마다 규칙이 달라 모양만 맞춘 무작위 숫자라서 우연히 실제 계좌와 같을 수는 있다 (이름·주소가 무작위라 사람과 이어지지 않는다).');
   p('- 미탐지는 "가린 글에 값이 남았는지"로 본다. PDF 위 가림 상자의 위치·넓이는 따로 평가하지 않는다.');
   p('- 값과 상황은 무작위지만 같은 틀에서 나왔다. 서류마다 독립적인 사례라기보다 "같은 서식 안에서 값·상황이 바뀌어도 되는가"를 보여 준다.');
   p(`- 서류 ${docCount}건 · 정답 개인정보 ${det.length}개.`);
