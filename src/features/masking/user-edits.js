@@ -134,8 +134,9 @@ export function maskAddsInBlock(text, documentId, blockId, edits) {
   let out = text;
   for (const a of validAdds(edits)) {
     if (a.documentId !== documentId || a.blockId !== blockId) continue;
-    // 직접 그린 상자와 겹친 줄: 개인정보를 먼저 가린 뒤라 원래 글자와 안 맞을 수 있어서 줄 전체를 가린다
-    if (a.wholeBlock === true) return REDACTED;
+    // 직접 그린 상자와 겹친 줄: 개인정보를 먼저 가린 뒤라 원래 글자와 안 맞을 수 있어서 줄 전체를 가린다.
+    // 블록이 여러 줄이면 줄 수는 지킨다 (계약서 인적사항 요약이 줄 번호로 범위를 맞추므로, #428 정연님 리뷰)
+    if (a.wholeBlock === true) return out.split('\n').map(() => REDACTED).join('\n');
     out = out.split(a.value).join(REDACTED);
   }
   return out;

@@ -79,6 +79,11 @@ describe('PART 4 사용자 수정: 그린 상자', () => {
     expect(maskAddsInBlock('다른 내용 줄', 'DOC_LEASE', 'b3', edits)).toBe('다른 내용 줄');
   });
 
+  // #428 정연님 리뷰: 블록이 여러 줄이면 한 줄로 합치지 않는다 (인적사항 요약이 줄 수로 범위를 맞춘다)
+  it('여러 줄 블록은 줄 수를 지키며 줄마다 가린다', () => {
+    expect(maskAddsInBlock('임대사업자\n[Landlord_B]\n(서명 또는 인)', 'DOC_LEASE', 'b1', edits)).toBe('[REDACTED]\n[REDACTED]\n[REDACTED]');
+  });
+
   it('위치가 이상한 그림 상자는 잘못된 위치로 막는다', () => {
     const bad = { remove: [], add: [{ id: 'box:9', boxId: 'box:9', documentId: 'D', blockId: '', value: '', pageIndex: 0, bbox: { x: 2, y: 0, width: 0.1, height: 0.1 } }] };
     expect(hasInvalidAddPosition(bad)).toBe(true);
