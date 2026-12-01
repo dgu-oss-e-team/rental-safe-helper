@@ -3,6 +3,7 @@
 // 실행: npm run eval:synthetic   (= vitest run tests/eval/run-synthetic.test.js --mode eval-synthetic)
 // 먼저 서류를 만든다: node scripts/make-synthetic-set.mjs "<Edge 경로>" --seed 20261202 --pairs 200
 // 결과: docs/eval-synthetic/results.jsonl (쌍마다), docs/eval-synthetic/REPORT.md (요약)
+//   EVAL_TAG=v2 이면 results-v2.jsonl, REPORT-v2.md (고친 뒤 다시 돌린 결과. v1은 덮어쓰지 않는다)
 // 지표 정의는 npm run eval과 같다 (tests/eval/metrics.js). 서류·값은 모두 가짜다.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -16,6 +17,7 @@ import { isVisible, isFalsePositive, rate, percent, checkTruthDoc } from './metr
 
 const ROOT = new URL('../../', import.meta.url);
 const TRUTH = new URL('docs/eval-synthetic/truth.jsonl', ROOT);
+const TAG = process.env.EVAL_TAG ? `-${process.env.EVAL_TAG}` : '';
 const PURPOSES = Object.values(MASKING_PURPOSE);
 const STRICT = MASKING_PURPOSE.CONTRACT_EXPLANATION;
 const TYPE_ORDER = Object.values(PII_TYPE);
@@ -67,9 +69,9 @@ describe.runIf(import.meta.env.MODE === 'eval-synthetic')('합성 서류 대규�
     for (const p of pairs) rows.push(await evaluatePair(p));
     const seconds = Math.round((Date.now() - started) / 1000);
 
-    writeFileSync(new URL('docs/eval-synthetic/results.jsonl', ROOT), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    writeFileSync(new URL(`docs/eval-synthetic/results${TAG}.jsonl`, ROOT), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
     const md = report(pairs, rows, seconds);
-    writeFileSync(new URL('docs/eval-synthetic/REPORT.md', ROOT), md);
+    writeFileSync(new URL(`docs/eval-synthetic/REPORT${TAG}.md`, ROOT), md);
     console.log(md);
     expect(rows.length).toBe(pairs.length);
   }, 7_200_000);
@@ -155,7 +157,7 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
   const fam = (/** @type {string} */ f) => okRows.filter((r) => r.family === f).length;
   const docCount = okRows.length * 2;
 
-  p('# 합성 서류 대규모 평가 결과');
+  p(`# 합성 서류 대규모 평가 결과${TAG ? ` (${TAG.slice(1)})` : ' (v1)'}`);
   p();
   p('> `npm run eval:synthetic`이 만든 파일이다. 직접 고치지 않는다. 계획(평가 기준)은 결과 전에 커밋한 `PLAN.md`.');
   p(`> 평가 코드 커밋 \`${head}\` (서비스 코드 기준 main \`4c93118\`) · 시드 \`${/** @type {any} */ (manifest).seed ?? '?'}\` · Node ${process.version} · ${/** @type {any} */ (manifest).browser ?? ''}`);

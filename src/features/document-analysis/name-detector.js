@@ -332,6 +332,8 @@ export function findLabeledNames(text, inheritedRole = null) {
  * 이미 찾은 이름이 라벨 없이 또 나오는 곳을 찾는다. (예: 위에서 "소유자 김철수"를 찾았으면 "채무자 … 김철수"도 가린다)
  * - 한글 3-4자 이름은 앞에 한글이 붙어 있지 않으면 찾는다. 뒤에는 조사가 붙을 수 있다. ("김철수는")
  * - 한글 2자 이름은 일상 단어와 겹치기 쉬워서 앞뒤 모두 한글이 붙어 있지 않을 때만 찾는다.
+ *   다만 등기부 "1번등기명의인표시변경"의 "한철의 주소 …", "한철의 지분"은 이름 뒤에 "의"가 붙어도 찾는다.
+ *   (고정 문구라 일상 단어와 헷갈리지 않는다. 합성 평가 v1에서 2자 소유자 14명을 모두 이 줄에서 놓쳤다)
  * - 영문 이름은 앞뒤에 영문이 붙어 있지 않을 때만 찾는다. 대소문자는 그대로 비교한다.
  * @param {string} text
  * @param {Iterable<string>} names 이미 찾은 이름
@@ -343,7 +345,7 @@ export function findKnownNames(text, names) {
     const hangul = /^[가-힣]+$/.test(name);
     if (hangul && name.length < 2) continue;
     const pattern = hangul
-      ? `(?<![가-힣])${escapeRegex(name)}${name.length === 2 ? '(?![가-힣])' : ''}`
+      ? `(?<![가-힣])${escapeRegex(name)}${name.length === 2 ? '(?=[^가-힣]|$|의\\s*(?:주소|지분))' : ''}`
       : `(?<![A-Za-z])${escapeRegex(name)}(?![A-Za-z])`;
     for (const m of text.matchAll(new RegExp(pattern, 'g'))) {
       const start = m.index ?? 0;
@@ -711,6 +713,12 @@ const CONTINUATION_AFTER_REGION_REGEX = new RegExp(`^[ \\t]*(${SIGUNGU}${ADDRESS
 const BUILDING_THEN_UNIT_INSIDE = new RegExp(`(?<![\\d,])(${BUILDING_THEN_UNIT}${ADDRESS_TAIL})`);
 /** 윗줄에서 열린 괄호의 나머지: "상동,가상빌라)" + 뒤 동·호 */
 const PAREN_REST_REGEX = new RegExp(`^[ \\t]*([^)\\n]*\\)(?:[ \\t]*${DONG_HO})*)`);
+/**
+ * 윗줄 주소가 호수로 끝났을 때 아랫줄 맨 앞의 "(동 이름)" / "(동 이름,건물 이름)"
+ * 등기부 을구 "…가상로34길 66, 1407호" / "(가상동,가상타워)"처럼 긴 주소가 괄호 앞에서 줄이 바뀐다.
+ * (합성 평가 v2: 이 괄호의 건물 이름이 AI 글에 남았다) 다른 괄호("(서명 또는 인)")는 잇지 않게 동·가·리 이름으로 시작해야 한다.
+ */
+const PAREN_AFTER_UNIT_REGEX = /^[ \t]*(\([가-힣0-9]+(?:동|가|리)(?:[ \t]*,[^)\n]*)?\))/;
 const TRAILING_REGION_REGEX = new RegExp(
   `(?<![가-힣])(${rules.addressRegions.map(escapeRegex).join('|')})[ \\t,]*$`,
 );
@@ -736,9 +744,17 @@ function trimTableEnd(value) {
  * @param {boolean} [afterRegion] 윗줄이 시·도 이름으로 끝났는지
  * @param {boolean} [openParen] 윗줄 주소가 괄호를 열고 끝났는지
  * @param {boolean} [afterRoad] 윗줄 주소가 도로 이름("가상로17길")으로 끝났는지
+ * @param {boolean} [afterUnit] 윗줄 주소가 호수("1407호")로 끝났는지
  * @returns {{ type: string, value: string, start: number, end: number } | null}
  */
-export function findAddressContinuation(line, afterRegion = false, openParen = false, afterRoad = false) {
+export function findAddressContinuation(line, afterRegion = false, openParen = false, afterRoad = false, afterUnit = false) {
+  if (afterUnit) {
+    const u = line.match(PAREN_AFTER_UNIT_REGEX);
+    if (u) {
+      const start = (u.index ?? 0) + u[0].length - u[1].length;
+      return { type: PII_TYPE.ADDRESS, value: u[1], start, end: start + u[1].length };
+    }
+  }
   if (afterRoad) {
     // 도로 이름 다음 줄에 건물번호만 있는 경우: "서울특별시 동대문구 가상로17길" / "9" (사진 등기부 표제부)
     const n = line.match(ROAD_NUMBER_ONLY);

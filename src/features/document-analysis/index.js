@@ -245,6 +245,7 @@ function scanDocument(document) {
                 open.regionOnly,
                 hasOpenParen(open.hit.value),
                 /[로길]$/.test(open.hit.value.trim()),
+                /\d호$/.test(open.hit.value.trim()),
               );
           /** @type {any} */
           const piece = c && { ...c, start: c.start + offset, end: c.end + offset };
