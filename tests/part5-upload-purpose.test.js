@@ -179,7 +179,7 @@ describe('PART 5 ① 필요한 서류가 없어도 막지 않는다 (#380)', () 
 
   it('빈 칸의 서류가 다른 칸에 들어간 것으로 보이면 "없다" 대신 "옮겨 달라"고 한다', () => {
     const [moved] = missingDocNotices(MASKING_PURPOSE.FRAUD_CHECK, { registry: pdf('r.pdf'), lease: null }, { lease: true });
-    expect(moved).toBe('Your lease contract seems to be in the property register box. Please move it to the lease contract box.');
+    expect(moved).toBe('Your lease contract seems to be in the property register box. Remove it there and upload it in the lease contract box.');
     const [regMoved] = missingDocNotices(MASKING_PURPOSE.FRAUD_CHECK, { registry: null, lease: pdf('l.pdf') }, { registry: true });
     expect(regMoved).toContain('property register seems to be in the lease contract box');
   });
@@ -191,7 +191,7 @@ describe('PART 5 ① 필요한 서류가 없어도 막지 않는다 (#380)', () 
       fakeAct(),
     );
     const text = node.querySelector('#upload-missing')?.textContent ?? '';
-    expect(text).toContain('Please move it to the lease contract box');
+    expect(text).toContain('Remove it there and upload it in the lease contract box');
     expect(text).not.toContain('works best with');
   });
 

@@ -107,7 +107,8 @@ export function missingDocNotices(purpose, files, misplaced = {}) {
     // 빠진 서류가 다른 칸에 들어간 것으로 보이면 "없다" 대신 "옮겨 달라"고 한다 (#365 칸 안내와 엇갈리지 않게)
     if (misplaced[slot]) {
       const other = slot === 'registry' ? 'lease' : 'registry';
-      out.push(`Your ${DOC_NAME[slot]} seems to be in the ${DOC_NAME[other]} box. Please move it to the ${DOC_NAME[slot]} box.`);
+      // 끌어서 옮길 수는 없으므로 칸 안 안내(#365)와 같은 말로 "그 칸에서 빼고 맞는 칸에 올리라"고 한다 (#419 정연님 리뷰)
+      out.push(`Your ${DOC_NAME[slot]} seems to be in the ${DOC_NAME[other]} box. Remove it there and upload it in the ${DOC_NAME[slot]} box.`);
       continue;
     }
     out.push(`${info.title} works best with the ${DOC_NAME[slot]}. Without it, some checks will show "Could not check". You can add it now, or continue anyway.`);
