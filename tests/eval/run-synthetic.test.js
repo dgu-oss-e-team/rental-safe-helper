@@ -37,7 +37,8 @@ function wilson(k, n, z = 1.96) {
 }
 const ci = (k, n) => {
   const [lo, hi] = wilson(k, n);
-  return k === 0 ? `상한 ${percent(hi)}` : `${percent(lo)} ~ ${percent(hi)}`;
+  if (k === 0) return hi < 0.001 ? '상한 0.1% 미만' : `상한 ${percent(hi)}`;
+  return `${percent(lo)} ~ ${percent(hi)}`;
 };
 
 const fileOf = (/** @type {any} */ doc) => new File([readFileSync(new URL(doc.file, ROOT))], `${doc.document}.pdf`, { type: 'application/pdf' });
@@ -145,8 +146,18 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
     /* 없으면 비워 둔다 */
   }
   let head = '';
+  let codeNote = '서비스 코드 기준 알 수 없음';
   try {
     head = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim();
+    // 서비스 코드(src)가 main과 같은지 적는다 (브랜치에서 고친 코드로 돌렸는데 "main 기준"으로 읽히지 않게)
+    const base = execSync('git merge-base HEAD origin/main', { cwd: ROOT }).toString().trim().slice(0, 7);
+    let same = true;
+    try {
+      execSync(`git diff --quiet ${base} HEAD -- src`, { cwd: ROOT });
+    } catch {
+      same = false;
+    }
+    codeNote = same ? `서비스 코드는 main \`${base}\`과 같음` : `서비스 코드: main \`${base}\`에 이 브랜치의 수정 포함`;
   } catch {
     head = '(알 수 없음)';
   }
@@ -160,7 +171,7 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
   p(`# 합성 서류 대규모 평가 결과${TAG ? ` (${TAG.slice(1)})` : ' (v1)'}`);
   p();
   p('> `npm run eval:synthetic`이 만든 파일이다. 직접 고치지 않는다. 계획(평가 기준)은 결과 전에 커밋한 `PLAN.md`.');
-  p(`> 평가 코드 커밋 \`${head}\` (서비스 코드 기준 main \`4c93118\`) · 시드 \`${/** @type {any} */ (manifest).seed ?? '?'}\` · Node ${process.version} · ${/** @type {any} */ (manifest).browser ?? ''}`);
+  p(`> 평가 코드 커밋 \`${head}\` (${codeNote}) · 시드 \`${/** @type {any} */ (manifest).seed ?? '?'}\` · Node ${process.version} · ${/** @type {any} */ (manifest).browser ?? ''}`);
   p(`> 서류 쌍 ${rows.length}개 (등기부 + 계약서 = 서류 ${rows.length * 2}건) · 계약서 A ${fam('A')}쌍, B ${fam('B')}쌍 · 분석 실패 ${rows.length - okRows.length}쌍 · 걸린 시간 ${seconds}초`);
   p('> 모든 서류와 값은 무작위로 지어낸 가짜다.');
   p();
