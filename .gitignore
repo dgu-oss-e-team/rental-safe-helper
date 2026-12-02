@@ -30,3 +30,6 @@ coverage
 # 실제 서류는 절대 올리지 않는다 (가상 데이터만 fixtures/에)
 samples/real/
 *.real.*
+
+# 합성 평가 서류 (시드로 다시 만든다, docs/eval-synthetic/PLAN.md)
+tests/eval/synthetic/

@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "eval": "vitest run tests/eval/run-eval.test.js --mode eval"
+    "eval": "vitest run tests/eval/run-eval.test.js --mode eval",
+    "eval:synthetic": "vitest run tests/eval/run-synthetic.test.js --mode eval-synthetic"
   },
   "devDependencies": {
     "happy-dom": "21.0.4",
