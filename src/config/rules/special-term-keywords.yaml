@@ -128,7 +128,11 @@ categories:
       A term that makes the tenant pay all of it is worth checking.
     keywords:
       - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 부담|전액|책임"
-      - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 지급|지불|납부|낸다|내야|내기로 & 전액|모두|일체|전부"
+      - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 지급|지불|납부|낸다|내야|내기로 & 전액|모두|일체"
+      - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 낸다|내야|내기로 & 전부"
+    except:
+      - "각자부담"
+      - "각각부담"
 
   DEPOSIT_RETURN_LIMIT:
     label: Limits on getting the deposit back (보증금 반환 조건 제한)
