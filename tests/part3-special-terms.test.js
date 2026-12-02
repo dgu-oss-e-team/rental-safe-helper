@@ -74,6 +74,11 @@ describe('PART 3 위험 특약 키워드', () => {
     ['중개수수료 임차인 부담', '중개수수료는 임차인이 전액 부담한다.', 'Brokerage fee'],
     ['보증금 반환 조건', '새로운 임차인이 들어와야 보증금을 반환한다.', 'getting the deposit back'],
     ['보증금 반환 포기', '임차인은 보증금 반환을 포기한다.', 'getting the deposit back'],
+    ['중개수수료 임차인 부담 (모두 낸다)', '중개수수료는 임대인 몫까지 임차인이 모두 낸다.', 'Brokerage fee'],
+    ['보증금 반환 조건 (세입자·구해진 후)', '임대보증금은 다음 세입자가 구해진 후에 반환한다.', 'getting the deposit back'],
+    ['보증금 반환 조건 (후속 세입자)', '보증금은 후속 세입자가 들어온 뒤에 반환한다.', 'getting the deposit back'],
+    ['중개수수료 임차인 부담 (복비·전부)', '복비는 세입자가 전부 낸다.', 'Brokerage fee'],
+    ['중개수수료 임차인 부담 (부동산 수수료)', '부동산 수수료는 임차인이 모두 부담한다.', 'Brokerage fee'],
   ];
 
   // 네 번째 값이 없으면 CHECK. 전입신고·확정일자 금지만 STOP이다. (#278)
@@ -88,6 +93,12 @@ describe('PART 3 위험 특약 키워드', () => {
     ['전입신고 허용', '임차인은 전입신고와 확정일자를 받을 수 있다.'],
     ['수리비 임대인 부담', '건물의 큰 수리비는 임대인이 부담한다.'],
     ['보증금 정상 반환', '보증금은 계약 종료일에 반환한다.'],
+    ['중개수수료 각자 부담', '중개수수료는 임대인과 임차인이 각각 법정 요율로 낸다.'],
+    ['중개수수료 임대인 부담', '중개수수료는 임대인이 모두 낸다.'],
+    ['세입자 여부와 관계없는 반환', '보증금은 새로운 세입자 여부와 관계없이 계약 종료 시 반환한다.'],
+    ['부동산 수수료 임대인 부담', '부동산 수수료는 임대인이 모두 부담한다.'],
+    ['중개보수 각자 부담', '부동산 수수료(중개수수료)는 임대인과 임차인이 각자 부담한다.'],
+    ['중개보수 임대인 전부 지급', '중개보수는 임대인이 전부 지급하고 임차인은 내지 않는다.'],
   ];
 
   it.each(safeCases)('걸리지 않는다: %s', (_name, sentence) => {
@@ -350,7 +361,7 @@ describe('PART 3 위험 특약 키워드 파일: except 검사', () => {
     for (const phrase of ['받지않', '받을수없']) expect(byId.CASH_PAYMENT.except).not.toContain(phrase);
     for (const phrase of ['관계없이', '상관없이', '무관하게']) expect(byId.DEPOSIT_RETURN_LIMIT.except).not.toContain(phrase);
     expect(byId.CASH_PAYMENT.except.every((phrase) => phrase.includes('현금'))).toBe(true);
-    expect(byId.DEPOSIT_RETURN_LIMIT.except.every((phrase) => phrase.includes('임차인'))).toBe(true);
+    expect(byId.DEPOSIT_RETURN_LIMIT.except.every((phrase) => /임차인|세입자/.test(phrase))).toBe(true);
   });
 });
 
