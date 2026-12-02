@@ -127,8 +127,12 @@ categories:
       In Korea the brokerage fee is normally paid by each side separately and has a legal maximum.
       A term that makes the tenant pay all of it is worth checking.
     keywords:
-      - "중개수수료|중개보수|복비 & 임차인|세입자 & 부담|전액|책임"
-      - "중개수수료|중개보수|복비 & 임차인|세입자 & 지급|지불|납부|낸다|내야|내기로 & 전액|모두|일체"
+      - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 부담|전액|책임"
+      - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 지급|지불|납부|낸다|내야|내기로 & 전액|모두|일체"
+      - "중개수수료|중개보수|복비|부동산수수료 & 임차인|세입자 & 낸다|내야|내기로 & 전부"
+    except:
+      - "각자부담"
+      - "각각부담"
 
   DEPOSIT_RETURN_LIMIT:
     label: Limits on getting the deposit back (보증금 반환 조건 제한)
@@ -136,7 +140,7 @@ categories:
       Your deposit should be returned when the contract ends. A term that makes the return depend on
       another condition (for example, finding a new tenant) can delay or block getting your money back.
     keywords:
-      - "보증금 & 반환|돌려|지급 & 새로운임차|새임차|신규임차|후임|다음임차|다른임차|임차인을구|임차인이구|재임대|새로운세입자|새세입자|신규세입자|후임세입자|다음세입자|다른세입자|세입자를구|세입자가구|구해진후|구해지면|구해질때까지"
+      - "보증금 & 반환|돌려|지급 & 새로운임차|새임차|신규임차|후임|다음임차|다른임차|임차인을구|임차인이구|재임대|새로운세입자|새세입자|신규세입자|후임세입자|다음세입자|다른세입자|세입자를구|세입자가구|구해진후|구해지면|구해질때까지|후속세입자|후속임차"
       - "보증금 & 반환|돌려 & 불가|포기|하지않|못|없"
       - "보증금 & 반환 & 경우에만|에한하|한해"
     except:
