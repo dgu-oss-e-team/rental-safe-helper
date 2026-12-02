@@ -2,7 +2,13 @@
 /**
  * PART 4. 마스킹 계획을 서류 글에 적용하기
  *
- *   applyMaskingPlan(documents, plan, findings, personGroups, edits?) → Result<{ maskedText, legend }>  (PART 3 프롬프트용)
+ *   applyMaskingPlan(documents, plan, findings, personGroups, edits?) → Result<{ maskedText, legend, lineBlocks, omittedLineCount }>  (PART 3 프롬프트용)
+ *
+ * 사진 OCR이 깨뜨린 줄("eg, = - = _", "p= [= Oo")은 AI에 보내는 글에서 빈 줄로 바꾼다 (isUnreadableOcrLine).
+ *   - 줄을 아예 빼지 않고 빈 줄로 두는 이유: 줄 수가 서류 줄 수(PART 2 linesOf)와 같아야
+ *     계약서 인적사항 요약(buildContractPartySummary)이 줄 번호로 칸을 찾고, lineBlocks·쪽 표시도 어긋나지 않는다.
+ *   - 탐지, 가린 PDF(그림), ③ 화면의 한국어 가린 원문은 그대로다. 보내기 전 검사는 바꾼 뒤의 글로 한다.
+ *   - 서류마다 바꾼 줄 수를 omittedLineCount로 돌려준다 (프롬프트에 "읽을 수 없는 줄 N개"를 적을 때 쓴다)
  */
 
 import { ok, fail, ERROR_CODE, MASKING_ACTION, PII_TYPE } from '../../shared/document-model.js';
@@ -65,6 +71,31 @@ export function findNamesBeforeIds(text, blockFindings) {
   return names;
 }
 
+/** OCR 신뢰도가 이보다 낮은 줄만 깨진 줄인지 본다 (글자 PDF는 신뢰도가 null이라 해당 없음) */
+const UNREADABLE_CONFIDENCE = 0.6;
+/** 하나라도 있으면 읽을 수 있는 줄로 보고 남긴다: 한글 두 글자, 숫자 두 자리, 가명·[REDACTED], 체크칸, 영문 낱말(3자 이상) */
+const READABLE_SIGNS = [
+  /[가-힣]{2}/,
+  /\d{2}/,
+  /\[[A-Za-z]+_[A-Za-z0-9]+\??\]/,
+  /\[REDACTED\]/,
+  /[□■☐☑☒✓✔√]|\[\s*[√✓vVxX]?\s*\]/,
+  /[A-Za-z]{3,}/,
+];
+
+/**
+ * 사진 OCR이 깨뜨려 읽을 수 없는 줄인지 (AI에 보내는 글에서 빈 줄로 바꾼다)
+ * 신뢰도가 0.6 미만이고, 한글 두 글자·숫자 두 자리·가명·[REDACTED]·체크칸·영문 낱말이 하나도 없는 줄.
+ * 가린 뒤의 줄로 판단한다 (가명·[REDACTED]가 들어간 줄은 남는다). 빈 줄은 세지 않는다.
+ * @param {string} line  가린 뒤의 한 줄
+ * @param {number | null | undefined} confidence  그 block의 OCR 신뢰도 (글자 PDF는 null)
+ */
+export function isUnreadableOcrLine(line, confidence) {
+  if (typeof confidence !== 'number' || confidence >= UNREADABLE_CONFIDENCE) return false;
+  if (line.trim() === '') return false;
+  return !READABLE_SIGNS.some((re) => re.test(line));
+}
+
 /**
  * 마스킹 계획을 문서 텍스트에 적용하고, 가명 범례를 만든다.
  * @param {DocumentModel[]} documents
@@ -83,9 +114,12 @@ export function applyMaskingPlan(documents, plan, findings, personGroups, edits)
   const maskedText = {};
   /** @type {Record<string, string[]>} 서류마다 가린 글 줄 순서대로의 blockId (보내기 전 검사가 멈춘 곳을 알려 줄 때 씀) */
   const lineBlocks = {};
+  /** @type {Record<string, number>} 서류마다 깨진 줄로 보고 빈 줄로 바꾼 수 */
+  const omittedLineCount = {};
   for (const doc of documents) {
     const lines = [];
     const blockIds = [];
+    let omitted = 0;
     for (const page of doc.pages) {
       for (const block of page.blocks) {
         let text = block.text;
@@ -99,12 +133,22 @@ export function applyMaskingPlan(documents, plan, findings, personGroups, edits)
           text = text.split(f.value).join(item.replacement ?? REDACTED);
         }
         text = maskAddsInBlock(text, doc.documentId, block.blockId, edits);
+        // 사진 OCR이 깨뜨린 줄은 빈 줄로 (위 설명: 줄 수는 그대로 둔다)
+        text = text
+          .split('\n')
+          .map((line) => {
+            if (!isUnreadableOcrLine(line, block.confidence)) return line;
+            omitted += 1;
+            return '';
+          })
+          .join('\n');
         lines.push(text);
         for (let i = 0; i < text.split('\n').length; i += 1) blockIds.push(block.blockId);
       }
     }
     maskedText[doc.documentId] = lines.join('\n');
     lineBlocks[doc.documentId] = blockIds;
+    omittedLineCount[doc.documentId] = omitted;
   }
 
   /** @type {Record<string, string>} */
@@ -121,5 +165,5 @@ export function applyMaskingPlan(documents, plan, findings, personGroups, edits)
     }
   }
 
-  return ok({ maskedText, legend, lineBlocks });
+  return ok({ maskedText, legend, lineBlocks, omittedLineCount });
 }
