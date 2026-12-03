@@ -1045,3 +1045,39 @@ export function findPeople(text, inheritedRole = null) {
     return { ...person, birthDate: id ? birthDateOf(id) : null };
   });
 }
+
+/** 블록 글 전체가 이름 모양 하나뿐인지 (앞뒤의 표 칸 선·콜론은 허용): "백소윤", " SATO YK |" */
+const NAME_ONLY_BLOCK = new RegExp(`^[\\s|ㅣ⎸│:：]*${NAME_PATTERN}[\\s|ㅣ⎸│:：]*$`);
+/** 블록 글이 서명란 표시로 시작하는지: "(서명 및 인)", "| (서명 또는 인) ㊞" */
+const SIGNATURE_NOTE_LEAD = new RegExp(`^[\\s|ㅣ⎸│]*${SIGNATURE_NOTE}`);
+
+/**
+ * 사진 서류: 이름 한 단어만 남은 블록을 같은 높이의 옆 칸 블록으로 알아본다.
+ * 흐린 사진에서 OCR이 표 한 줄을 "소속공인중개사" / "백소윤" / "(서명 및 인)" 세 블록으로 나눠 읽으면,
+ * 이름 블록에는 라벨이 없어서 다른 규칙에 걸리지 않는다. (시연용 가짜 계약서 사진, 소속공인중개사 칸)
+ * - 왼쪽 칸 글 + 이름을 이어 붙여 라벨 규칙(findPeople)으로 다시 본다. 역할·notNames·조사 거르기가 모두 같다.
+ *   ("소속공인중개사" → BROKER, "대표자 성명" → 역할 없음, "성명(법인명)" → 이어받은 역할)
+ * - 왼쪽 칸이 라벨이 아니어도 오른쪽 칸이 서명란 표시면 이름으로 보되 역할은 붙이지 않는다(findSignatureNames와 같다).
+ * - 블록 글 전체가 이름 모양 하나여야 한다. 본문 문단 줄은 낱말이 여럿이라 여기에 걸리지 않는다.
+ * @param {string} text 이름 후보 블록 글
+ * @param {{ left?: string, right?: string }} row 같은 높이에서 바로 왼쪽·오른쪽 블록 글 (없으면 빈 값)
+ * @param {string | null} [inheritedRole]
+ * @returns {{type: string, value: string, start: number, end: number, role: string | null, birthDate: string | null}[]}
+ */
+export function findNameBesideRowLabel(text, row, inheritedRole = null) {
+  if (!NAME_ONLY_BLOCK.test(text ?? '')) return [];
+  const lead = text.length - text.trimStart().length;
+  const left = (row.left ?? '').trim();
+  if (left) {
+    const offset = left.length + 1;
+    const hit = findPeople(`${left} ${text}`, inheritedRole).find((p) => p.start - offset === lead);
+    if (hit) return [{ ...hit, start: hit.start - offset, end: hit.end - offset }];
+  }
+  const right = row.right ?? '';
+  if (SIGNATURE_NOTE_LEAD.test(right)) {
+    return findSignatureNames(`${text} ${right}`)
+      .filter((p) => p.start === lead)
+      .map((p) => ({ ...p, birthDate: null }));
+  }
+  return [];
+}

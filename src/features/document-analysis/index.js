@@ -36,6 +36,7 @@ import {
   roleAnchorsIn,
   findSignatureNames,
   findSignatureCellNames,
+  findNameBesideRowLabel,
   verticalRoleOf,
   isAgentRow,
   findFloorUnits,
@@ -106,6 +107,33 @@ export function classifyDocument(document) {
   const documentType = best.score > 0 && !isTie ? best.type : DOCUMENT_TYPE.UNKNOWN;
 
   return ok({ documentId: document.documentId, documentType, score: best.score });
+}
+
+/**
+ * 같은 쪽에서 이 블록과 같은 높이에 있는 바로 왼쪽·오른쪽 블록 글. (사진 서류의 표 한 줄이 여러 블록으로 나뉜 경우)
+ * - 같은 높이: 세로 구간이 겹치는 길이가 둘 중 낮은 블록 높이의 절반 이상
+ * - 왼쪽: 오른쪽 끝이 이 블록 왼쪽 끝 근처(조금 겹쳐도 된다)보다 왼쪽인 블록 중 가장 가까운 것. 오른쪽도 같다.
+ * bbox가 없거나 잘못된 블록은 보지 않는다.
+ * @param {any[]} blocks 같은 쪽의 블록들
+ * @param {any} block
+ * @returns {{ left: string, right: string }}
+ */
+function rowNeighbors(blocks, block) {
+  const none = { left: '', right: '' };
+  const b = block?.bbox;
+  if (!isValidBBox(b) || b.height <= 0) return none;
+  const SLACK = 0.01;
+  let left = null;
+  let right = null;
+  for (const other of blocks) {
+    const o = other?.bbox;
+    if (other === block || !isValidBBox(o) || o.height <= 0) continue;
+    const overlap = Math.min(b.y + b.height, o.y + o.height) - Math.max(b.y, o.y);
+    if (overlap < Math.min(b.height, o.height) / 2) continue;
+    if (o.x + o.width <= b.x + SLACK && (!left || o.x + o.width > left.bbox.x + left.bbox.width)) left = other;
+    if (o.x >= b.x + b.width - SLACK && (!right || o.x < right.bbox.x)) right = other;
+  }
+  return { left: left?.text ?? '', right: right?.text ?? '' };
 }
 
 /** OCR 신뢰도가 이 값보다 낮으면 사용자 확인이 필요하다고 표시한다. */
@@ -193,6 +221,12 @@ function scanDocument(document) {
       const cellNames = findSignatureCellNames(text, allBlocks[order]?.text ?? '').filter(
         (p) => ![...people, ...split, ...signed].some((q) => p.start < q.end && q.start < p.end),
       );
+      // 사진 서류: 표 한 줄이 "소속공인중개사" / "백소윤" / "(서명 및 인)"으로 나뉘어 이름만 혼자 남은 블록
+      const besideLabel = ocr
+        ? findNameBesideRowLabel(text, rowNeighbors(page.blocks, block), role).filter(
+            (p) => ![...people, ...split, ...signed, ...cellNames].some((q) => p.start < q.end && q.start < p.end),
+          )
+        : [];
       const blockAnchors = roleAnchorsIn(text);
       // 괄호 안 낱말은 칸 설명이라 역할 칸이 아니다: "(대표 사무소 소재지)"의 "대표"
       for (const a of blockAnchors) {
@@ -202,7 +236,7 @@ function scanDocument(document) {
       // 이름에는 fieldName·anchorBefore를 더 붙이므로 any로 둔다
       // 사진 서류: 전유부분 표의 층·호수 ("제3충 제203호"처럼 OCR이 잘못 읽어 위쪽 주소와 글자가 달라도)
       const floorUnits = ocr ? findFloorUnits(text) : [];
-      for (const r of /** @type {any[]} */ ([...people, ...split, ...signed, ...cellNames, ...findAddresses(text), ...floorUnits])) {
+      for (const r of /** @type {any[]} */ ([...people, ...split, ...signed, ...cellNames, ...besideLabel, ...findAddresses(text), ...floorUnits])) {
         if (overlapsAny(found, r)) continue;
         const line = firstLine + (text.slice(0, r.start).match(/\n/g)?.length ?? 0);
         if (r.type === PII_TYPE.PERSON_NAME && termLines.has(line)) Object.assign(r, { role: null, birthDate: null });
