@@ -28,6 +28,30 @@ describe('findLoneNameBesideLabel', () => {
     expect(findLoneNameBesideLabel('백소윤', { left: ['가상임대인'] })).toBe(false);
   });
 
+  it('윗줄·아랫줄은 줄 전체가 칸 이름·서명란 표시일 때만 이웃으로 본다', () => {
+    expect(findLoneNameBesideLabel('백소윤', { above: ['소속공인중개사'] })).toBe(true);
+    expect(findLoneNameBesideLabel('김삿갓', { above: ['| 대표자 성명 :'] })).toBe(true);
+    expect(findLoneNameBesideLabel('홍길동', { above: ['임차인 성명(법인명)'] })).toBe(true);
+    expect(findLoneNameBesideLabel('백소윤', { below: ['(서명 및 인)'] })).toBe(true);
+    expect(findLoneNameBesideLabel('백소윤', { below: ['(서명 또는 인) ㊞'] })).toBe(true);
+    // 서명란 표시 뒤에 다른 글이 이어지는 아랫줄은 이웃이 아니다
+    expect(findLoneNameBesideLabel('백소윤', { below: ['(서명 및 인) 2026년 1월 1일 계약한다'] })).toBe(false);
+  });
+
+  it('문장 중간에서 바뀐 줄의 낱말에는 멈추지 않는다 (#440 리뷰)', () => {
+    const above = ['보증금은 계약 종료 후 임차인'];
+    for (const word of ['부담한다', '지급한다', '반환한다', '한다', '하기로', '이후', '연장', '정산', '조건', '한국', '이상']) {
+      expect(findLoneNameBesideLabel(word, { above }), word).toBe(false);
+    }
+  });
+
+  it('동사 어미로 끝나는 낱말은 칸 이름 옆이라도 이름이 아니다 ("한"으로 끝나는 이름은 본다)', () => {
+    for (const word of ['부담한다', '지급한다', '하기로', '정산된다', '부담합니다']) {
+      expect(findLoneNameBesideLabel(word, { left: ['임차인'] }), word).toBe(false);
+    }
+    expect(findLoneNameBesideLabel('김정한', { left: ['임차인'] })).toBe(true);
+  });
+
   it('이름 한 단어가 아닌 줄, 칸 낱말·제외 낱말, 성씨로 시작하지 않는 낱말은 이름이 아니다', () => {
     const left = ['소속공인중개사'];
     for (const line of ['백소윤 가상구', '계약을 체결한다', '성명', '주소', '부담', '부담이', '전입신고', '[Broker_A]', '[REDACTED]', '', '확인', 'SATO']) {
@@ -59,6 +83,11 @@ describe('PART 4 칸 이름 옆 혼자 남은 이름 (validateMaskedText)', () =
     const finding = { id: 'F1', type: 'PERSON_NAME', value: '백소윤', documentId: 'PHOTO' };
     const keep = { purpose: MASKING_PURPOSE.FRAUD_CHECK, items: [{ findingId: 'F1', action: 'KEEP' }] };
     expect(validateMaskedText({ PHOTO: ROW }, [/** @type {any} */ (finding)], /** @type {any} */ (keep), undefined, { photoDocumentIds: ['PHOTO'] }).ok).toBe(true);
+  });
+
+  it('문장 중간에서 줄이 바뀐 사진 서류 글에는 멈추지 않는다 (#440 리뷰)', () => {
+    const text = '관리비 및 수리비는 임차인\n부담한다\n보증금은 계약 종료 후 임차인\n한국\n임대인';
+    expect(validateMaskedText({ PHOTO: text }, [], EMPTY_PLAN, undefined, { photoDocumentIds: ['PHOTO'] }).ok).toBe(true);
   });
 
   it('윗줄·아랫줄은 다른 서류의 줄이면 이웃으로 보지 않는다', () => {
