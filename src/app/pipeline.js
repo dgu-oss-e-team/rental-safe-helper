@@ -413,12 +413,22 @@ export function prepareForAi(analysis, purpose, edits = emptyEdits()) {
     const registrySent = selected.sending.find((s) => s.mode === SEND_MODE.SUMMARY);
     const registryFailed = selected.sending.some((s) => s.mode === SEND_MODE.OMIT && s.reason === 'SUMMARY_FAILED');
 
+    // 사진 OCR이 깨뜨려 빈 줄로 바꾼 줄 수 (가린 원문 그대로 보내는 서류만, 키는 프롬프트 서류 제목)
+    /** @type {Record<string, number>} */
+    const omittedLineCount = {};
+    for (const s of selected.sending) {
+      const n = masked.data.omittedLineCount?.[s.documentId];
+      const title = titles.get(s.documentId);
+      if (s.mode === SEND_MODE.MASKED_TEXT && title && n > 0) omittedLineCount[title] = n;
+    }
+
     const prompt = buildPrompt({
       purpose,
       riskResults,
       maskedText: titledMaskedText(promptText, documents),
       legend: masked.data.legend,
       monthlyRent: analysis.fields?.contract?.monthlyRent,
+      omittedLineCount,
       registry: {
         summaryTitle: registrySent ? titles.get(registrySent.documentId) : null,
         unavailable: registryFailed,
