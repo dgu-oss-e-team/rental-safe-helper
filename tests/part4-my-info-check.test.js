@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // PART 4. "내 정보 확인": 자기 이름·번호를 입력하면 가린 글에 남았는지 찾아 가린다 (지도 교수님 제안). 가짜 값만 쓴다.
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { myInfoPattern, findMyInfo } from '../src/features/masking/my-info-check.js';
+import { myInfoPattern, findMyInfo, findAlreadyHidden } from '../src/features/masking/my-info-check.js';
 import { renderMaskingReview, createMaskingPlan, applyMaskingPlan } from '../src/features/masking/index.js';
 import {
   mockRegistryDocument,
@@ -150,12 +150,22 @@ describe('PART 4 내 정보 확인: ④ 확인 화면', () => {
     expect(again.onChange.mock.calls[0][0].add).toEqual([]);
   });
 
-  it('못 찾으면 "가려졌다"고 하지 않고 페이지 그림을 직접 확인하라고 알린다 (가명으로 바뀐 이름도 못 찾는 게 정상)', () => {
+  it('서류 어디에도 없으면 "가려졌다"고 하지 않고 페이지 그림을 직접 확인하라고 알린다', () => {
     const { node, onChange } = render();
-    findAndHide(node, 'NGUYEN VAN A');
+    findAndHide(node, 'TRAN THI B');
     expect(onChange).not.toHaveBeenCalled();
     expect(status(node)).toMatch(/^We could not find it in the text\. This does not prove it is hidden/);
-    expect(status(node)).toContain('[Tenant_C]');
+    expect(status(node)).not.toMatch(/Already hidden/);
+  });
+
+  it('이미 가명으로 바뀐 이름이면 "못 찾았다" 대신 "이미 가려짐: 가명으로 바뀜"이라고 알린다 (입력한 값은 넣지 않음)', () => {
+    const { node, onChange } = render();
+    findAndHide(node, 'nguyen van a');
+    expect(onChange).not.toHaveBeenCalled();
+    const text = status(node) ?? '';
+    expect(text).toMatch(/^Already hidden in 1 place: replaced with \[Tenant_C\]\./);
+    expect(text).not.toMatch(/could not find it/);
+    expect(text).not.toMatch(/NGUYEN/i);
   });
 
   it('너무 짧거나 빈 값은 찾지 않는다', () => {
@@ -208,7 +218,7 @@ describe('PART 4 내 정보 확인: 이어서 찾기', () => {
     const again = render(first.onChange.mock.calls[0][0]);
     vi.advanceTimersByTime(200);
     expect(again.node.querySelector('#mr-my-info-undo')).not.toBeNull();
-    /** @type {HTMLInputElement} */ (again.node.querySelector('#mr-my-info')).value = 'NGUYEN VAN A';
+    /** @type {HTMLInputElement} */ (again.node.querySelector('#mr-my-info')).value = 'TRAN THI B';
     /** @type {HTMLButtonElement} */ (again.node.querySelector('#mr-my-info-find')).click();
     expect(again.node.querySelector('#mr-my-info-undo')).toBeNull();
     expect(again.node.querySelector('#mr-my-info-status')?.textContent).toMatch(/^We could not find it/);
@@ -261,5 +271,27 @@ describe('PART 4 내 정보 확인: #404 리뷰 반영', () => {
     const text = node.querySelector('#mr-my-info-status')?.textContent ?? '';
     expect(text).toMatch(/^It is still in the text sent to the AI, but we could not hide it here\./);
     expect(text).not.toMatch(/could not find it/);
+  });
+});
+
+describe('PART 4 내 정보 확인: 이미 가린 항목 찾기 (findAlreadyHidden)', () => {
+  /** @param {any} o */
+  const row = (o) => ({ values: [], findingIds: ['F1'], result: 'HIDDEN', resultText: null, ...o });
+
+  it('표의 원래 글자와 모양이 달라도(대소문자·띄어쓰기·쉼표) 같은 값이면 찾는다', () => {
+    const rows = [row({ values: ['SATO YUKI'], result: 'ALIAS', resultText: '[Tenant_C]', findingIds: ['F1', 'F2', 'F3', 'F4'] })];
+    for (const raw of ['SATO YUKI', 'sato yuki', 'SATO, YUKI', 'satoyuki']) expect(findAlreadyHidden(raw, rows), raw).toHaveLength(1);
+  });
+
+  it('해제해서 그대로 보내는 줄(SHOWN)은 "이미 가려짐"으로 치지 않는다', () => {
+    expect(findAlreadyHidden('SATO YUKI', [row({ values: ['SATO YUKI'], result: 'SHOWN' })])).toEqual([]);
+  });
+
+  it('번호는 하이픈 모양이 달라도 찾고, 다른 값·너무 짧은 값은 찾지 않는다', () => {
+    const rows = [row({ values: ['010-1234-5678'] })];
+    expect(findAlreadyHidden('01012345678', rows)).toHaveLength(1);
+    expect(findAlreadyHidden('01099998888', rows)).toEqual([]);
+    expect(findAlreadyHidden('0', rows)).toEqual([]);
+    expect(findAlreadyHidden('', rows)).toEqual([]);
   });
 });

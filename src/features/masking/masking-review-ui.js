@@ -25,7 +25,7 @@ import { applyMaskingPlan } from './apply-masking-plan.js';
 // 계약서 인적사항 칸 범위 (요약으로 바뀐 칸 안의 항목을 찾을 때)
 import { normalizeRanges } from './contract-party-summary.js';
 // 내 정보 확인: 입력한 값을 모양이 달라도 찾는다
-import { findMyInfo } from './my-info-check.js';
+import { findMyInfo, findAlreadyHidden } from './my-info-check.js';
 
 /** 개인정보 종류 → 화면 이름 (화면 문구는 영어, 제안서 기준) */
 const TYPE_TEXT = {
@@ -96,8 +96,27 @@ const MY_INFO_ONLY_IN_AI =
   'It is still in the text sent to the AI, but we could not hide it here. ' +
   'If you ticked "Show" for it in the table above, untick it. Otherwise, choose a purpose that does not send this document, or do not send the prompt.';
 const MY_INFO_NOT_FOUND =
-  'We could not find it in the text. This does not prove it is hidden: check the page images yourself, because text read from photos can have errors. ' +
-  'If it was already replaced with a role name like [Tenant_C], that is expected.';
+  'We could not find it in the text. This does not prove it is hidden: check the page images yourself, because text read from photos can have errors.';
+
+/**
+ * 입력한 값이 이미 가린 항목과 같을 때 안내 ("못 찾았다"만 보이면 기능이 실패한 것으로 읽힌다).
+ * 입력한 값은 넣지 않고, 표에 이미 보이는 가명·줄인 주소와 곳 수만 넣는다.
+ * @param {import('./review-model.js').ReviewRow[]} hiddenRows
+ */
+function alreadyHiddenText(hiddenRows) {
+  const places = hiddenRows.reduce((n, r) => n + r.findingIds.length, 0);
+  const how = [
+    ...new Set(
+      hiddenRows.map((r) =>
+        r.result === 'ALIAS' ? `replaced with ${r.resultText}` : r.result === 'PARTIAL' ? `only "${r.resultText}" is shared` : 'hidden as [REDACTED]',
+      ),
+    ),
+  ].join('; ');
+  return (
+    `Already hidden in ${places} ${places === 1 ? 'place' : 'places'}: ${how}. ` +
+    'If you uploaded photos, also check the page images, because text read from photos can have errors.'
+  );
+}
 
 /** 화면을 그린 뒤 안내 글을 넣기까지 기다리는 시간. 화면 읽기 프로그램이 "바뀐 내용"으로 읽게 한다. (ms) */
 const ANNOUNCE_DELAY = 100;
@@ -492,8 +511,9 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
   });
   const myButton = el('button', { type: 'button', id: 'mr-my-info-find' }, ['Find and hide']);
   myButton.addEventListener('click', () => {
+    const typed = myInput.value;
     const found = findMyInfo(
-      myInput.value,
+      typed,
       previewLines,
       Object.values(/** @type {any} */ (prepared).sentText ?? {}),
     );
@@ -509,7 +529,13 @@ export function renderMaskingReview({ analysis, prepared, edits, onChange }) {
     if (found.matches.length === 0) {
       lastMyInfo = null;
       // AI에 보내는 글(등기부 요약 등)에는 남아 있는데 가린 글 줄에서는 못 찾은 경우: "못 찾았다"고 하면 반대로 알려 주는 셈이다 (#404 리뷰)
-      myStatus.textContent = found.inAiText ? MY_INFO_ONLY_IN_AI : MY_INFO_NOT_FOUND;
+      if (found.inAiText) {
+        myStatus.textContent = MY_INFO_ONLY_IN_AI;
+        return;
+      }
+      // 이미 가명·[REDACTED]로 바뀐 값이면 그렇게 알린다 (표의 원래 글자와 비교, 입력한 값은 남기지 않음)
+      const hiddenRows = findAlreadyHidden(typed, rows);
+      myStatus.textContent = hiddenRows.length > 0 ? alreadyHiddenText(hiddenRows) : MY_INFO_NOT_FOUND;
       return;
     }
     // 찾은 글자를 "Hide selected text"와 같은 방법으로 가린다 (같은 글자는 모든 줄에서, PDF에서도 덮임)

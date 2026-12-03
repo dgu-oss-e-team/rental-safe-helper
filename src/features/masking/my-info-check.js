@@ -83,3 +83,22 @@ export function findMyInfo(raw, previewLines, sentTexts) {
   const inAiText = (sentTexts ?? []).some((t) => new RegExp(p.pattern.source, p.pattern.flags.replace('g', '')).test(String(t ?? '')));
   return { ok: true, matches, inAiText };
 }
+
+/**
+ * @typedef {{ values: string[], findingIds: string[], result: 'ALIAS' | 'HIDDEN' | 'PARTIAL' | 'SHOWN', resultText: string | null }} HiddenRowLike
+ */
+
+/**
+ * 입력한 값이 이미 가린 항목(④ 표의 줄)의 원래 글자와 같은지 찾는다.
+ * 가린 글에서 못 찾은 이유가 "이미 가명·[REDACTED]로 바뀌어서"인지 알려 주려고 쓴다.
+ * (가린 글에서 못 찾았다고만 하면 시연·사용자가 기능 실패로 읽는다)
+ * @param {string} raw  사용자가 입력한 값 (저장하지 않는다)
+ * @param {HiddenRowLike[]} rows  buildReviewRows() 결과
+ * @returns {HiddenRowLike[]}  가린 상태(SHOWN이 아님)이면서 원래 글자가 입력한 값과 맞는 줄
+ */
+export function findAlreadyHidden(raw, rows) {
+  const p = myInfoPattern(raw);
+  if (!p.ok) return [];
+  const test = new RegExp(p.pattern.source, p.pattern.flags.replace('g', ''));
+  return (rows ?? []).filter((row) => row.result !== 'SHOWN' && (row.values ?? []).some((v) => test.test(String(v ?? ''))));
+}
