@@ -223,7 +223,7 @@ function scanDocument(document) {
       );
       // 사진 서류: 표 한 줄이 "소속공인중개사" / "백소윤" / "(서명 및 인)"으로 나뉘어 이름만 혼자 남은 블록
       const besideLabel = ocr
-        ? findNameBesideRowLabel(text, rowNeighbors(page.blocks, block), role).filter(
+        ? findNameBesideRowLabel(text, () => rowNeighbors(page.blocks, block), role).filter(
             (p) => ![...people, ...split, ...signed, ...cellNames].some((q) => p.start < q.end && q.start < p.end),
           )
         : [];

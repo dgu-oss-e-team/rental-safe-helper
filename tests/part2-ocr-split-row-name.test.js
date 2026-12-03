@@ -163,6 +163,32 @@ describe('findNameBesideRowLabel', () => {
     expect(findNameBesideRowLabel('백소윤', {}, 'BROKER')).toEqual([]);
   });
 
+  it('이름 앞에 표 칸 선·콜론이 붙어도 찾고, 위치는 이름 글자만 가리킨다 (#439 리뷰)', () => {
+    expect(findNameBesideRowLabel('| 백소윤', { left: '소속공인중개사' })).toMatchObject([
+      { value: '백소윤', role: 'BROKER', start: 2, end: 5 },
+    ]);
+    expect(findNameBesideRowLabel(': 홍길동', { left: '성명' }, 'TENANT')).toMatchObject([
+      { value: '홍길동', role: 'TENANT', start: 2, end: 5 },
+    ]);
+    expect(findNameBesideRowLabel('| 백소윤', { right: '(서명 및 인)' })).toMatchObject([
+      { value: '백소윤', role: null, start: 2, end: 5 },
+    ]);
+    // 표 칸 선 뒤라도 칸 이름 낱말은 이름이 아니다
+    expect(findNameBesideRowLabel('| 성명', { left: '소속공인중개사' })).toEqual([]);
+  });
+
+  it('이웃을 함수로 넘기면 이름 모양 블록일 때만 부른다', () => {
+    let calls = 0;
+    const row = () => {
+      calls += 1;
+      return { left: '소속공인중개사' };
+    };
+    expect(findNameBesideRowLabel('계약을 체결한다', row)).toEqual([]);
+    expect(calls).toBe(0);
+    expect(findNameBesideRowLabel('백소윤', row)).toMatchObject([{ value: '백소윤', role: 'BROKER' }]);
+    expect(calls).toBe(1);
+  });
+
   it('블록에 낱말이 여럿이면 찾지 않는다', () => {
     expect(findNameBesideRowLabel('백소윤 가상구', { left: '소속공인중개사' })).toEqual([]);
     expect(findNameBesideRowLabel('계약을 체결한다', { right: '(서명 및 인)' })).toEqual([]);
