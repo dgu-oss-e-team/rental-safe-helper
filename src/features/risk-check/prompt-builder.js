@@ -64,6 +64,11 @@ export const REGISTRY_NOT_PROVIDED_LINE =
 export const ANSWER_LANGUAGE_LINE =
   'If I wrote in another language outside this prompt (for example, a short sentence before or after it), answer in that language, not English. If I wrote nothing else, please answer in English.';
 
+/** 사진 OCR이 깨뜨려 빈 줄로 바꾼 줄이 있을 때 서류 제목 밑에 넣는 한 줄 */
+export function omittedLinesNote(count) {
+  return `Note: ${count} unreadable ${count === 1 ? 'line' : 'lines'} (photo text recognition noise) ${count === 1 ? 'was' : 'were'} left blank below. Do not guess what ${count === 1 ? 'it' : 'they'} said.`;
+}
+
 /** "[Landlord_B]" 같은 역할 가명 */
 const ALIAS_PATTERN = /\[([A-Za-z]+)_[A-Z]\]/g;
 
@@ -94,7 +99,7 @@ export function replaceUnlistedAliases(text, legend) {
  *   registry.summaryTitle: maskedText 중 "등기부 요약"인 글의 키. 있으면 이름표와 규칙을 붙인다 (#361)
  *   registry.unavailable: 등기부 요약을 못 만들어 뺐다는 뜻. 사기 위험 확인일 때만 "등기부 정보 없음" 한 줄을 넣는다
  */
-export function buildPrompt({ purpose, riskResults, maskedText, legend, monthlyRent, registry }) {
+export function buildPrompt({ purpose, riskResults, maskedText, legend, monthlyRent, registry, omittedLineCount }) {
   const questions = getRecommendedQuestions(purpose, riskResults, { monthlyRent });
   if (!questions) {
     return fail(ERROR_CODE.INVALID_INPUT, 'Unknown purpose.');
@@ -142,7 +147,10 @@ export function buildPrompt({ purpose, riskResults, maskedText, legend, monthlyR
     lines.push(`Note: "${REGISTRY_SUMMARY_LABEL}" is a summary of items extracted from the register, not the original text. The other documents are masked text.`, '');
   }
   for (const [documentId, text] of Object.entries(maskedText)) {
-    lines.push(`### ${documentId === summaryTitle ? REGISTRY_SUMMARY_LABEL : documentId}`, text, '');
+  lines.push(`### ${documentId === summaryTitle ? REGISTRY_SUMMARY_LABEL : documentId}`);
+  const omitted = documentId === summaryTitle ? 0 : Math.floor(Number(omittedLineCount?.[documentId]));
+  if (Number.isFinite(omitted) && omitted > 0) lines.push(omittedLinesNote(omitted));
+  lines.push(text, '');
   }
   if (registryMissing) lines.push(REGISTRY_NOT_PROVIDED_LINE, '');
 
