@@ -17,6 +17,7 @@
 
 import { ok, fail, ERROR_CODE, SOURCE_TYPE, DOCUMENT_TYPE } from '../shared/document-model.js';
 import { mergeDocumentModels } from './merge-documents.js';
+import { rowNeighbors } from '../shared/block-rows.js';
 import { readDocument, readPdfText, getFlaggedBlocks } from '../features/document-input/index.js';
 import { classifyDocument, detectPII, extractFields } from '../features/document-analysis/index.js';
 import { assessRisks, buildPrompt } from '../features/risk-check/index.js';
@@ -248,6 +249,30 @@ export function needsTextReview(/** @type {import('../shared/document-model.js')
 }
 
 /**
+ * 사진 서류마다 blockId → 같은 높이 바로 왼쪽·오른쪽 블록의 원문 글. 보내기 전 검사가 칸 이름 옆에 이름 한 단어만
+ * 남은 줄을 알아보는 데 쓴다 (블록 순서가 섞여 윗줄·아랫줄이 칸 이름이 아닐 때, #439 후속).
+ * 이름 모양 한 단어인 블록만 넣는다 (나머지 블록은 검사하지 않으므로 이웃을 찾지 않는다).
+ * @param {import('../shared/document-model.js').DocumentModel[]} photoDocuments
+ * @returns {Record<string, Record<string, { left: string, right: string }>>}
+ */
+export function blockNeighborsOf(photoDocuments) {
+  /** @type {Record<string, Record<string, { left: string, right: string }>>} */
+  const result = {};
+  for (const doc of photoDocuments) {
+    /** @type {Record<string, { left: string, right: string }>} */
+    const byBlock = {};
+    for (const page of doc.pages) {
+      for (const block of page.blocks) {
+        if (!/^[\s|ㅣ⎸│:：]*[가-힣]{2,4}[\s|ㅣ⎸│:：]*$/.test(block.text ?? '')) continue;
+        byBlock[block.blockId] = rowNeighbors(page.blocks, block);
+      }
+    }
+    result[doc.documentId] = byBlock;
+  }
+  return result;
+}
+
+/**
  * 아직 사용자가 확인하지 않은 줄 수 (PART 1 getFlaggedBlocks 기준: 흐린 줄 + 당사자·주소 같은 핵심 줄)
  * 편집 화면이 보여 주는 수와 같아야 한다. 0이 되어야 "Confirm text" 단계에서 다음으로 넘어갈 수 있다.
  * @param {import('../shared/document-model.js').DocumentModel[]} documents
@@ -347,11 +372,15 @@ export function prepareForAi(analysis, purpose, edits = emptyEdits()) {
   if (!masked.ok) return stoppedAt('applyMaskingPlan', masked);
 
   // 사진(OCR) 서류는 PART 4 사진용 안전망(역할 옆 이름, 동이 붙은 호수)도 본다
-  const photoDocumentIds = documents.filter(needsTextReview).map((d) => d.documentId);
+  const photoDocuments = documents.filter(needsTextReview);
+  const photoDocumentIds = photoDocuments.map((d) => d.documentId);
+  // 사진 서류: 칸 이름 옆에 이름 한 단어만 남은 줄을 보려고 같은 높이 이웃 칸 글을 넘긴다 (#439 후속)
+  const blockNeighbors = blockNeighborsOf(photoDocuments);
   // lineBlocks를 넘기면 멈춘 곳 위치(where)에 blockId가 들어간다 (#328)
   const check = validateMaskedText(masked.data.maskedText, findings, plan.data, userEdits, {
     photoDocumentIds,
     lineBlocks: masked.data.lineBlocks,
+    blockNeighbors,
   });
   if (!check.ok) {
     // 검사가 남은 곳의 위치(where)를 주면, 사용자가 그 줄을 직접 가리고 다시 진행할 수 있게 줄 정보를 붙인다 (#316)
@@ -373,7 +402,7 @@ export function prepareForAi(analysis, purpose, edits = emptyEdits()) {
       findings,
       plan.data,
       userEdits,
-      { photoDocumentIds, lineBlocks: /** @type {Record<string, string[]>} */ (/** @type {unknown} */ (selected.sentLineBlocks)) },
+      { photoDocumentIds, blockNeighbors, lineBlocks: /** @type {Record<string, string[]>} */ (/** @type {unknown} */ (selected.sentLineBlocks)) },
     );
     if (!summaryCheck.ok) {
       const lines = stopLinesOf(documents, /** @type {any} */ (summaryCheck).where, masked.data.maskedText);
