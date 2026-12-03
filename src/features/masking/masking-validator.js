@@ -265,15 +265,47 @@ export function findPhotoLeftover(line) {
   return SPACED_ADDRESS.test(joined) || PARTIAL_ADDRESS.test(joined) ? 'ADDRESS' : null;
 }
 
+/** 칸 이름으로 끝나는 글: 역할 낱말 또는 "성명"·"성명(법인명)" ("소속공인중개사", "대표자 성명", "| 성명(법인명) :") */
+const LABEL_AT_END = new RegExp(
+  `(?<![가-힣])(?:${[...ROLE_WORDS, ...(personLabels.nameFieldWords ?? [])].join('|')})(?:\\s*[(（]\\s*법\\s*인\\s*명\\s*[)）])?[\\s|ㅣ⎸│:：]*$`,
+);
+/** 서명란 표시로 시작하는 글: "(서명 및 인)", "| (서명 또는 날인)" */
+const SIGNATURE_AT_START = /^[\s|ㅣ⎸│]*[(（]\s*서\s*명\s*(?:또\s*는|및)\s*(?:날\s*)?인\s*[)）]/;
+
+/**
+ * 사진 서류: 이름 한 단어만 남은 줄이 칸 이름 옆에 있는지 (#439 후속)
+ * 흐린 사진에서 OCR이 "소속공인중개사" / "백소윤" / "(서명 및 인)"을 세 블록으로 나눠 읽으면 그 줄에는 역할 낱말이 없어서
+ * findPhotoLeftover가 못 본다. 이웃 칸 글(같은 높이의 왼쪽·오른쪽 블록, 또는 바로 윗줄·아랫줄)을 같이 본다.
+ * - 줄 전체가 성씨로 시작하는 한글 2~4자 낱말 하나 (앞뒤 표 칸 선·쌍점은 허용)
+ * - 왼쪽 이웃이 칸 이름으로 끝나거나, 오른쪽 이웃이 서명란 표시로 시작한다
+ * - 칸 이름 낱말·제외 낱말("성명", "주소", "부담"), 조사를 뗀 나머지가 제외 낱말인 것("부담이")은 이름이 아니다
+ * @param {string} line  일부러 남긴 자리(가명 등)를 뺀 줄
+ * @param {{ left?: string[], right?: string[] }} neighbors  왼쪽(앞) 후보 글들, 오른쪽(뒤) 후보 글들
+ * @returns {boolean}
+ */
+export function findLoneNameBesideLabel(line, neighbors) {
+  const word = line.replace(/^[\s|ㅣ⎸│:：]+|[\s|ㅣ⎸│:：]+$/g, '');
+  if (!/^[가-힣]{2,4}$/.test(word) || !looksLikeName(word) || NOT_NAME_AFTER_ROLE.has(word)) return false;
+  const particle = ENDS_WITH_PARTICLE.exec(word);
+  if (particle && NOT_NAME_AFTER_ROLE.has(word.slice(0, particle.index))) return false;
+  return (
+    (neighbors.left ?? []).some((t) => LABEL_AT_END.test(t ?? '')) ||
+    (neighbors.right ?? []).some((t) => SIGNATURE_AT_START.test(t ?? ''))
+  );
+}
+
 /**
  * 외부로 보내기 전에, 가려야 하는 원본 값이 남아 있지 않은지 검사한다.
  * @param {Record<string, string>} maskedText
  * @param {PiiFinding[]} findings
  * @param {MaskingPlan} plan
  * @param {import('./user-edits.js').MaskingEdits} [edits]  사용자가 더 가린 글자(add)도 검사한다
- * @param {{ photoDocumentIds?: Iterable<string>, lineBlocks?: Record<string, string[]> }} [options]
- *   photoDocumentIds: 사진(OCR) 서류 id. 이 서류에서는 findPhotoLeftover도 본다.
+ * @param {{ photoDocumentIds?: Iterable<string>, lineBlocks?: Record<string, string[]>,
+ *   blockNeighbors?: Record<string, Record<string, { left: string, right: string }>> }} [options]
+ *   photoDocumentIds: 사진(OCR) 서류 id. 이 서류에서는 findPhotoLeftover, findLoneNameBesideLabel도 본다.
  *   lineBlocks: 서류마다 가린 글 줄 순서대로의 blockId (applyMaskingPlan 결과). 멈춘 곳 위치(where)에 blockId를 넣는다.
+ *   blockNeighbors: 사진 서류마다 blockId → 같은 높이 바로 왼쪽·오른쪽 블록의 원문 글 (shared/block-rows.js).
+ *     칸 이름인지 판단할 때만 쓰고 메시지·where에는 넣지 않는다. 없으면 바로 윗줄·아랫줄만 본다.
  * @returns {import('../../shared/document-model.js').Result<{ checked: number }> & { where?: { documentId: string, blockId?: string, lineIndex: number }[] }}
  *   실패하면 where에 걸린 줄을 전부 준다 (값은 넣지 않음, PART 5 #316).
  */
@@ -380,12 +412,26 @@ export function validateMaskedText(maskedText, findings, plan, edits, options) {
   const photoIds = new Set(options?.photoDocumentIds ?? []);
   /** @type {Record<'NAME' | 'UNIT' | 'ADDRESS', number[]>} */
   const photoAt = { NAME: [], UNIT: [], ADDRESS: [] };
+  /** @type {number[]} 칸 이름 옆에 이름 한 단어만 남은 줄 */
+  const loneNameAt = [];
   outsideLines.forEach((line, k) => {
-    if (!photoIds.has(locate(outsideStarts[k]).documentId)) return;
+    const here = locate(outsideStarts[k]);
+    if (!photoIds.has(here.documentId)) return;
     const kind = findPhotoLeftover(line);
     if (kind) photoAt[kind].push(outsideStarts[k]);
+    // 같은 서류 안의 바로 윗줄·아랫줄, 그리고 같은 높이 이웃 칸(블록 순서가 섞여도)
+    const [docStart, docEnd] = docRange.get(here.documentId) ?? [0, 0];
+    const sameDoc = (/** @type {number} */ j) =>
+      j >= 0 && j < outsideLines.length && docStart <= outsideStarts[j] && outsideStarts[j] <= docEnd ? [outsideLines[j]] : [];
+    const row = here.blockId ? options?.blockNeighbors?.[here.documentId]?.[here.blockId] : undefined;
+    const neighbors = {
+      left: [...sameDoc(k - 1), ...(row ? [row.left] : [])],
+      right: [...sameDoc(k + 1), ...(row ? [row.right] : [])],
+    };
+    if (findLoneNameBesideLabel(line, neighbors)) loneNameAt.push(outsideStarts[k]);
   });
   report('Masking check failed: a name next to a role word may still be visible in a photo document.', photoAt.NAME);
+  report('Masking check failed: a name alone in a table cell may still be visible in a photo document.', loneNameAt);
   report('Masking check failed: a unit number of an address may still be visible in a photo document.', photoAt.UNIT);
   report('Masking check failed: an address may still be visible in a photo document.', photoAt.ADDRESS);
   // 사용자가 더 가린 글자도 남아 있으면 안 된다
