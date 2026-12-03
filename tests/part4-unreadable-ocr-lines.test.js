@@ -19,11 +19,20 @@ describe('PART 4 isUnreadableOcrLine: 사진 OCR이 깨뜨린 줄', () => {
       expect(isUnreadableOcrLine(line, 0.3), line).toBe(false);
   });
 
+  it('특약·조항 번호만 있는 줄("1.", "2)", "②", "제3조")은 남긴다 (#437 성연님 리뷰)', () => {
+    for (const line of ['1.', ' 2)', '②', '⑳ -', '제3조', '제 12 조']) expect(isUnreadableOcrLine(line, 0.3), line).toBe(false);
+    // 번호가 줄 맨 앞이 아니면 그대로 깨진 줄
+    expect(isUnreadableOcrLine('= 1.', 0.3)).toBe(true);
+  });
+
   it('신뢰도가 0.6 이상이거나 없으면(글자 PDF) 빼지 않고, 빈 줄은 세지 않는다', () => {
     expect(isUnreadableOcrLine('eg, = - = _', 0.6)).toBe(false);
     expect(isUnreadableOcrLine('eg, = - = _', 0.93)).toBe(false);
     expect(isUnreadableOcrLine('eg, = - = _', null)).toBe(false);
     expect(isUnreadableOcrLine('eg, = - = _', undefined)).toBe(false);
+    // NaN·Infinity도 신뢰도가 없는 것으로 본다 (#437 성연님 리뷰)
+    expect(isUnreadableOcrLine('eg, = - = _', NaN)).toBe(false);
+    expect(isUnreadableOcrLine('eg, = - = _', Infinity)).toBe(false);
     expect(isUnreadableOcrLine('   ', 0.1)).toBe(false);
   });
 });

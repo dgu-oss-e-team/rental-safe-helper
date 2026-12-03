@@ -73,7 +73,10 @@ export function findNamesBeforeIds(text, blockFindings) {
 
 /** OCR 신뢰도가 이보다 낮은 줄만 깨진 줄인지 본다 (글자 PDF는 신뢰도가 null이라 해당 없음) */
 const UNREADABLE_CONFIDENCE = 0.6;
-/** 하나라도 있으면 읽을 수 있는 줄로 보고 남긴다: 한글 두 글자, 숫자 두 자리, 가명·[REDACTED], 체크칸, 영문 낱말(3자 이상) */
+/**
+ * 하나라도 있으면 읽을 수 있는 줄로 보고 남긴다: 한글 두 글자, 숫자 두 자리, 가명·[REDACTED], 체크칸, 영문 낱말(3자 이상),
+ * 줄 맨 앞의 특약·조항 번호("1.", "2)", "②", "제3조"). 번호는 AI가 "특약 2번"처럼 가리킬 때 쓴다 (#437 성연님 리뷰)
+ */
 const READABLE_SIGNS = [
   /[가-힣]{2}/,
   /\d{2}/,
@@ -81,6 +84,7 @@ const READABLE_SIGNS = [
   /\[REDACTED\]/,
   /[□■☐☑☒✓✔√]|\[\s*[√✓vVxX]?\s*\]/,
   /[A-Za-z]{3,}/,
+  /^\s*(?:\d{1,2}\s*[.)]|[①-⑳]|제\s*\d{1,3}\s*조)/,
 ];
 
 /**
@@ -91,7 +95,8 @@ const READABLE_SIGNS = [
  * @param {number | null | undefined} confidence  그 block의 OCR 신뢰도 (글자 PDF는 null)
  */
 export function isUnreadableOcrLine(line, confidence) {
-  if (typeof confidence !== 'number' || confidence >= UNREADABLE_CONFIDENCE) return false;
+  // NaN·Infinity 같은 이상한 값도 신뢰도가 없는 것으로 보고 빼지 않는다 (#437 성연님 리뷰)
+  if (!Number.isFinite(confidence) || /** @type {number} */ (confidence) >= UNREADABLE_CONFIDENCE) return false;
   if (line.trim() === '') return false;
   return !READABLE_SIGNS.some((re) => re.test(line));
 }

@@ -458,7 +458,7 @@ Real estate agent: a section for the agent is present (details hidden)
 | 3 | `buildPrompt({ purpose, riskResults, maskedText, legend, monthlyRent?, registry? })` | 위험 결과, 마스킹 완료 텍스트, 범례, (선택) 등기부 요약 정보 | string |
 | 4 | `matchPeople(fields)` | 추출 데이터 | PersonGroup[] |
 | 4 | `createMaskingPlan(findings, personGroups, purpose, edits?)` | PiiFinding[], PersonGroup[], 목적, 사용자 수정(8번, 없으면 빈 값) | MaskingPlan |
-| 4 | `applyMaskingPlan(documents, plan, findings, personGroups, edits?)` | edits의 `add` 글자도 가린다. 사진 OCR이 깨뜨린 줄(신뢰도 0.6 미만 + 한글 두 글자·숫자 두 자리·가명·`[REDACTED]`·체크칸·영문 낱말이 없는 줄)은 **빈 줄**로 바꾼다 (줄 수는 그대로, 글자 PDF는 해당 없음) | `{ maskedText, legend, lineBlocks, omittedLineCount }` (`omittedLineCount`: `{ [documentId]: 빈 줄로 바꾼 수 }`) |
+| 4 | `applyMaskingPlan(documents, plan, findings, personGroups, edits?)` | edits의 `add` 글자도 가린다. 사진 OCR이 깨뜨린 줄(신뢰도 0.6 미만 + 한글 두 글자·숫자 두 자리·가명·`[REDACTED]`·체크칸·영문 낱말·줄 맨 앞 특약 번호가 없는 줄)은 **빈 줄**로 바꾼다 (줄 수는 그대로, 글자 PDF는 해당 없음) | `{ maskedText, legend, lineBlocks, omittedLineCount }` (`omittedLineCount`: `{ [documentId]: 빈 줄로 바꾼 수 }`) |
 | 4 | `validateMaskedText(maskedText, findings, plan, edits?)`  | edits의 `add` 글자도 검사한다 | 남은 개인정보가 있으면 실패 |
 | 4 | `getSendMode(purpose, documentType)` | 목적, 서류 종류 | `'SUMMARY'` \| `'PARTY_SUMMARY'` \| `'MASKED_TEXT'` \| `'OMIT'` |
 | 4 | `buildRegistrySummary(registryFields, personGroups, legend?, edits?)` | 추출 데이터의 `registry`, 인물 판별 결과, 가명 범례, 사용자 수정 | `{ documentId, text, hiddenCount, holderNames }` |
