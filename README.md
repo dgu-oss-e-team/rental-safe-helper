@@ -220,6 +220,8 @@ tests/                   # 파트별 테스트, 평가 세트
 - 이 프로젝트: [MIT License](LICENSE)
 - 글꼴 [Pretendard](https://github.com/orioncactus/pretendard): SIL Open Font License 1.1 ([라이선스 파일](src/assets/fonts/LICENSE-Pretendard.txt))
 - 사용한 라이브러리는 각 라이브러리의 라이선스를 따릅니다 (위 표의 링크 참고).
+- 개인정보 정규식 규칙 일부 [ko-pii](https://github.com/Marker-Inc-Korea/ko-pii): MIT License, Copyright (c) 2026 Marker Inc.
+  Python 라이브러리라 코드를 실행하지 않고, 주민·외국인등록번호 구분 기호, 지역번호 목록, 국제번호 형식, 계좌번호 자릿수와 은행 이름, 여권번호 앞글자 규칙만 JavaScript로 옮겼습니다 ([`pii-patterns.js`](src/features/document-analysis/pii-patterns.js)).
 
 ## 안내
 
