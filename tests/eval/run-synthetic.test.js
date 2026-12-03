@@ -3,6 +3,7 @@
 // 실행: npm run eval:synthetic   (= vitest run tests/eval/run-synthetic.test.js --mode eval-synthetic)
 // 먼저 서류를 만든다: node scripts/make-synthetic-set.mjs "<Edge 경로>" --seed 20261202 --pairs 200
 // 결과: docs/eval-synthetic/results.jsonl (쌍마다), docs/eval-synthetic/REPORT.md (요약)
+//   EVAL_TAG=v2 이면 results-v2.jsonl, REPORT-v2.md (고친 뒤 다시 돌린 결과. v1은 덮어쓰지 않는다)
 // 지표 정의는 npm run eval과 같다 (tests/eval/metrics.js). 서류·값은 모두 가짜다.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -16,6 +17,7 @@ import { isVisible, isFalsePositive, rate, percent, checkTruthDoc } from './metr
 
 const ROOT = new URL('../../', import.meta.url);
 const TRUTH = new URL('docs/eval-synthetic/truth.jsonl', ROOT);
+const TAG = process.env.EVAL_TAG ? `-${process.env.EVAL_TAG}` : '';
 const PURPOSES = Object.values(MASKING_PURPOSE);
 const STRICT = MASKING_PURPOSE.CONTRACT_EXPLANATION;
 const TYPE_ORDER = Object.values(PII_TYPE);
@@ -35,7 +37,8 @@ function wilson(k, n, z = 1.96) {
 }
 const ci = (k, n) => {
   const [lo, hi] = wilson(k, n);
-  return k === 0 ? `상한 ${percent(hi)}` : `${percent(lo)} ~ ${percent(hi)}`;
+  if (k === 0) return hi < 0.001 ? '상한 0.1% 미만' : `상한 ${percent(hi)}`;
+  return `${percent(lo)} ~ ${percent(hi)}`;
 };
 
 const fileOf = (/** @type {any} */ doc) => new File([readFileSync(new URL(doc.file, ROOT))], `${doc.document}.pdf`, { type: 'application/pdf' });
@@ -67,9 +70,9 @@ describe.runIf(import.meta.env.MODE === 'eval-synthetic')('합성 서류 대규�
     for (const p of pairs) rows.push(await evaluatePair(p));
     const seconds = Math.round((Date.now() - started) / 1000);
 
-    writeFileSync(new URL('docs/eval-synthetic/results.jsonl', ROOT), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    writeFileSync(new URL(`docs/eval-synthetic/results${TAG}.jsonl`, ROOT), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
     const md = report(pairs, rows, seconds);
-    writeFileSync(new URL('docs/eval-synthetic/REPORT.md', ROOT), md);
+    writeFileSync(new URL(`docs/eval-synthetic/REPORT${TAG}.md`, ROOT), md);
     console.log(md);
     expect(rows.length).toBe(pairs.length);
   }, 7_200_000);
@@ -143,8 +146,18 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
     /* 없으면 비워 둔다 */
   }
   let head = '';
+  let codeNote = '서비스 코드 기준 알 수 없음';
   try {
     head = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim();
+    // 서비스 코드(src)가 main과 같은지 적는다 (브랜치에서 고친 코드로 돌렸는데 "main 기준"으로 읽히지 않게)
+    const base = execSync('git merge-base HEAD origin/main', { cwd: ROOT }).toString().trim().slice(0, 7);
+    let same = true;
+    try {
+      execSync(`git diff --quiet ${base} HEAD -- src`, { cwd: ROOT });
+    } catch {
+      same = false;
+    }
+    codeNote = same ? `서비스 코드는 main \`${base}\`과 같음` : `서비스 코드: main \`${base}\`에 이 브랜치의 수정 포함`;
   } catch {
     head = '(알 수 없음)';
   }
@@ -155,10 +168,10 @@ function report(/** @type {any[]} */ pairs, /** @type {any[]} */ rows, /** @type
   const fam = (/** @type {string} */ f) => okRows.filter((r) => r.family === f).length;
   const docCount = okRows.length * 2;
 
-  p('# 합성 서류 대규모 평가 결과');
+  p(`# 합성 서류 대규모 평가 결과${TAG ? ` (${TAG.slice(1)})` : ' (v1)'}`);
   p();
   p('> `npm run eval:synthetic`이 만든 파일이다. 직접 고치지 않는다. 계획(평가 기준)은 결과 전에 커밋한 `PLAN.md`.');
-  p(`> 평가 코드 커밋 \`${head}\` (서비스 코드 기준 main \`4c93118\`) · 시드 \`${/** @type {any} */ (manifest).seed ?? '?'}\` · Node ${process.version} · ${/** @type {any} */ (manifest).browser ?? ''}`);
+  p(`> 평가 코드 커밋 \`${head}\` (${codeNote}) · 시드 \`${/** @type {any} */ (manifest).seed ?? '?'}\` · Node ${process.version} · ${/** @type {any} */ (manifest).browser ?? ''}`);
   p(`> 서류 쌍 ${rows.length}개 (등기부 + 계약서 = 서류 ${rows.length * 2}건) · 계약서 A ${fam('A')}쌍, B ${fam('B')}쌍 · 분석 실패 ${rows.length - okRows.length}쌍 · 걸린 시간 ${seconds}초`);
   p('> 모든 서류와 값은 무작위로 지어낸 가짜다.');
   p();
