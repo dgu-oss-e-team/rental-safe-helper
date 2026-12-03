@@ -73,20 +73,33 @@ AI에게 물어보려 해도 서류에는 이름, 외국인등록번호, 계좌�
 
 공개 양식을 따라 만든 가짜 서류(가짜세트4 위험 판정용: 공유 주택·근저당·공인중개사 작성·보증금 계좌·특약)로 **사기 위험 확인** 흐름을 처음부터 끝까지 보여 줍니다.
 
-1. 목적을 고르고 등기부등본·계약서 PDF 올리기
-2. ② 위험 점검: `Stop`·`Check` 카드와 영어 설명
-3. ③ 보내기 전 확인: 역할 가명(`[Owner_A]`, `[Tenant_C]`)으로 바뀐 내용, **내 정보 확인**
-4. ④ 마스킹 PDF 다운로드와 다시 검사, 프롬프트 복사, AI 답변을 실명으로 보기
+- ① 서류 올리기: 목적을 고르고 등기부등본·계약서 PDF 올리기
+- ② 위험 점검: `Stop`·`Check` 카드와 영어 설명
+- ③ 보내기 전 확인: 역할 가명(`[Owner_A]`, `[Tenant_C]`)으로 바뀐 내용, **내 정보 확인**
+- ④ 다운로드·AI 상담: 마스킹 PDF 다운로드와 다시 검사, 프롬프트 복사, AI 답변을 실명으로 보기
 
 ### 화면
 
 화면에 보이는 이름·주소·번호는 모두 지어낸 가짜 값입니다.
 
-| ① 목적 고르고 서류 올리기 | ② 위험 점검 |
-|---|---|
-| ![① 서류 올리기](docs/screenshots/1-upload.png) | ![② 위험 점검: Stop 1, Check 3](docs/screenshots/2-check.png) |
-| **③ 보내기 전 확인** | **④ 마스킹 PDF와 AI 프롬프트** |
-| ![③ AI에 가는 내용 확인](docs/screenshots/3-review.png) | ![④ 마스킹 PDF 다운로드와 프롬프트](docs/screenshots/4-done.png) |
+<table>
+  <tr>
+    <th align="center">① 서류 올리기</th>
+    <th align="center">② 위험 점검</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/1-upload.png" alt="① 서류 올리기"></td>
+    <td><img src="docs/screenshots/2-check.png" alt="② 위험 점검: Stop 1, Check 3"></td>
+  </tr>
+  <tr>
+    <th align="center">③ 보내기 전 확인</th>
+    <th align="center">④ 다운로드·AI 상담</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/3-review.png" alt="③ AI에 가는 내용 확인"></td>
+    <td><img src="docs/screenshots/4-done.png" alt="④ 마스킹 PDF 다운로드와 프롬프트"></td>
+  </tr>
+</table>
 
 **내 정보 확인**: 자기 이름을 넣으면 이미 가려졌는지 알려 주고, 남아 있으면 바로 가립니다. 입력한 값은 저장하거나 보내지 않습니다.
 
