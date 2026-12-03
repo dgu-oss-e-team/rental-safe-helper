@@ -67,9 +67,45 @@ AI에게 물어보려 해도 서류에는 이름, 외국인등록번호, 계좌�
 
 ## 데모
 
-<!-- 12/2 시연 녹화 뒤 스크린샷(docs/screenshots/)과 영상 링크를 넣는다 -->
+**시연 영상 (약 3분): https://youtu.be/zlCeI_mNSuA**
 
-시연 영상과 화면 캡처는 곧 추가합니다. 지금은 위 링크에서 **Try with sample data**로 가상 서류의 전체 흐름을 볼 수 있습니다.
+[![방패 BANGPAE 시연 영상](https://img.youtube.com/vi/zlCeI_mNSuA/hqdefault.jpg)](https://youtu.be/zlCeI_mNSuA)
+
+공개 양식을 따라 만든 가짜 서류(가짜세트4 위험 판정용: 공유 주택·근저당·공인중개사 작성·보증금 계좌·특약)로 **사기 위험 확인** 흐름을 처음부터 끝까지 보여 줍니다.
+
+- ① 서류 올리기: 목적을 고르고 등기부등본·계약서 PDF 올리기
+- ② 위험 점검: `Stop`·`Check` 카드와 영어 설명
+- ③ 보내기 전 확인: 역할 가명(`[Owner_A]`, `[Tenant_C]`)으로 바뀐 내용, **내 정보 확인**
+- ④ 다운로드·AI 상담: 마스킹 PDF 다운로드와 다시 검사, 프롬프트 복사, AI 답변을 실명으로 보기
+
+### 화면
+
+화면에 보이는 이름·주소·번호는 모두 지어낸 가짜 값입니다.
+
+<table>
+  <tr>
+    <th align="center">① 서류 올리기</th>
+    <th align="center">② 위험 점검</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/1-upload.png" alt="① 서류 올리기"></td>
+    <td><img src="docs/screenshots/2-check.png" alt="② 위험 점검: Stop 1, Check 3"></td>
+  </tr>
+  <tr>
+    <th align="center">③ 보내기 전 확인</th>
+    <th align="center">④ 다운로드·AI 상담</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/3-review.png" alt="③ AI에 가는 내용 확인"></td>
+    <td><img src="docs/screenshots/4-done.png" alt="④ 마스킹 PDF 다운로드와 프롬프트"></td>
+  </tr>
+</table>
+
+**내 정보 확인**: 자기 이름을 넣으면 이미 가려졌는지 알려 주고, 남아 있으면 바로 가립니다. 입력한 값은 저장하거나 보내지 않습니다.
+
+![③ 내 정보 확인: Already hidden in 4 places](docs/screenshots/3-my-info.png)
+
+직접 해 보려면 위 사이트에서 **Try with sample data**를 누르세요. 가상 서류로 같은 흐름을 볼 수 있습니다.
 
 ## 설치와 실행
 
@@ -128,9 +164,27 @@ main에 병합되면 GitHub Actions가 테스트 후 GitHub Pages에 자동 배�
 
 ## 테스트와 평가
 
-- 단위·통합 테스트 약 2,000개(Vitest)가 PR마다 CI에서 돌아갑니다.
+- 단위·통합 테스트 약 2,100개(Vitest)가 PR마다 CI에서 돌아갑니다.
 - 공개 양식을 따라 만든 **가짜 서류 9건**(정답 개인정보 117개)으로 탐지 평가를 합니다. 가짜 세트 1·4를 인쇄해 휴대폰으로 찍은 **사진 19장**으로 OCR 경로도 평가합니다. 결과는 [docs/EVALUATION.md](docs/EVALUATION.md)에 있습니다.
+- 이름·번호·주소와 위험 상황을 무작위로 바꿔 넣은 **가짜 서류 400건**(200쌍, 정답 개인정보 5,674개)으로 대규모 평가를 했습니다. 평가 기준은 결과보다 먼저 커밋했습니다([docs/eval-synthetic/PLAN.md](docs/eval-synthetic/PLAN.md)). `npm run eval:synthetic`으로 다시 돌릴 수 있습니다.
+
+  | 지표 | 결과 |
+  |---|---|
+  | 개인정보 미탐지 | 0 / 5,674 (정규식만 쓰면 3,454개, 60.9% 놓침) |
+  | 과잉 마스킹 (개인정보가 아닌데 가림) | 0 / 9,200 |
+  | AI 전송 직전에 개인정보가 남은 쌍 (세 목적 모두) | 0 / 200 |
+  | 위험 판정 최종 결론 | 200 / 200 맞음 (위험 특약 규칙은 180 / 200) |
+  | 위험 점검 중 "확인 불가" | 251 / 2,200 (11.4%) |
+
+  자세한 결과와 실패 목록은 [docs/eval-synthetic/REPORT-v2.md](docs/eval-synthetic/REPORT-v2.md)에 있습니다.
+- **프롬프트 비교 실험**: 같은 가린 서류로 일반 질문("Is this contract safe?")과 방패 프롬프트의 AI 답변 18개를 비교했습니다. 깨끗한 계약서를 사기로 모는 헛경보가 7번에서 0번으로 줄었고, 넣을 특약 문구를 써 준 비율은 0%에서 83%가 됐습니다. 소규모 실험이며, 채점 항목 일부를 방패 프롬프트가 직접 묻는다는 한계도 함께 적었습니다([docs/eval-prompt/REPORT.md](docs/eval-prompt/REPORT.md)).
 - 실제 개인정보가 담긴 서류는 저장소·테스트·평가 어디에도 넣지 않습니다.
+
+### 한계
+
+- **사진(OCR)**: 사진이 흐리거나 글자를 잘못 읽으면 "확인 불가"가 늘어납니다. 보내기 전 검사는 번호 모양과 일부 이름·주소 흔적만 잡으므로, 잘못 읽힌 이름은 자동으로 다 잡지 못할 수 있습니다. 그래서 ③에서 사용자가 직접 확인하고(내 정보 확인, 그림에서 끌어 가리기) 넘어가게 했습니다.
+- **양식**: 인터넷등기소 열람본과 표준계약서 양식을 기준으로 만들었습니다. 표준이 아닌 계약서는 일부 기능이 지원되지 않습니다.
+- **평가**: 개인정보 때문에 실제 서류를 쓸 수 없어 가짜 서류로만 평가했습니다. 실제 서류의 다양한 모양을 모두 담지는 못합니다.
 
 ## 구조
 
@@ -179,6 +233,8 @@ tests/                   # 파트별 테스트, 평가 세트
 - 이 프로젝트: [MIT License](LICENSE)
 - 글꼴 [Pretendard](https://github.com/orioncactus/pretendard): SIL Open Font License 1.1 ([라이선스 파일](src/assets/fonts/LICENSE-Pretendard.txt))
 - 사용한 라이브러리는 각 라이브러리의 라이선스를 따릅니다 (위 표의 링크 참고).
+- 개인정보 정규식 규칙 일부 [ko-pii](https://github.com/Marker-Inc-Korea/ko-pii): MIT License, Copyright (c) 2026 Marker Inc.
+  Python 라이브러리라 코드를 실행하지 않고, 주민·외국인등록번호 구분 기호, 지역번호 목록, 국제번호 형식, 계좌번호 자릿수와 은행 이름, 여권번호 앞글자 규칙만 JavaScript로 옮겼습니다 ([`pii-patterns.js`](src/features/document-analysis/pii-patterns.js)).
 
 ## 안내
 
